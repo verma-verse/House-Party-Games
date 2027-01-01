@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { GameSettings, NightStep, Room } from '../shared/mafia.ts';
-import { DEFAULT_SETTINGS, MIN_PLAYERS, NIGHT_START_BUFFER_MS, ROLE_ANNOUNCEMENT_WINDOW_MS, ACTION_CONFIRMATION_MS } from '../shared/mafia.ts';
+import { DEFAULT_SETTINGS, GAME_START_BUFFER_MS, MIN_PLAYERS, NIGHT_START_BUFFER_MS, ROLE_ANNOUNCEMENT_WINDOW_MS, ACTION_CONFIRMATION_MS } from '../shared/mafia.ts';
 import {
   advanceClock,
   applyCommand,
@@ -57,6 +57,9 @@ function setNight(room: Room, step: NightStep, now = 100, deadline = 10_000) {
 }
 
 function advanceRoleCall(room: Room, online: Set<string>, now: number) {
+  if (room.night?.status === 'starting' && room.night.transitionAt !== null) {
+    advanceClock(room, room.night.transitionAt, online, fixedRandom);
+  }
   if (room.night?.status === 'opening' && room.night.transitionAt !== null) {
     advanceClock(room, room.night.transitionAt, online, fixedRandom);
   }
@@ -99,21 +102,33 @@ test('start assigns exactly the configured roles and leaves at least one Village
   assert.equal(room.phase, 'night');
 });
 
-test('night start uses a 3-second eyes-closed buffer followed by a 3-second role announcement window', () => {
+test('night one uses a 4.5-second game-start buffer, 3-second eyes-closed buffer, then 3-second role announcement window', () => {
   const { room, online } = makeRoom(5);
   applyCommand(room, room.hostId, { type: 'START' }, 20, online, fixedRandom);
-  assert.equal(room.night?.status, 'opening');
-  assert.equal(room.night?.transitionAt, 20 + NIGHT_START_BUFFER_MS);
+  assert.equal(room.night?.status, 'starting');
+  assert.equal(room.night?.transitionAt, 20 + GAME_START_BUFFER_MS);
   assert.equal(room.night?.deadline, null);
+  assert.equal(room.publicEvents.some(event => event.type === 'NIGHT_STARTED'), false);
   assert.equal(room.publicEvents.some(event => event.type === 'ROLE_WAKE'), false);
-  assert.equal(advanceClock(room, 20 + NIGHT_START_BUFFER_MS - 1, online, fixedRandom), false);
-  assert.equal(advanceClock(room, 20 + NIGHT_START_BUFFER_MS, online, fixedRandom), true);
+  assert.equal(advanceClock(room, 20 + GAME_START_BUFFER_MS - 1, online, fixedRandom), false);
+  assert.equal(advanceClock(room, 20 + GAME_START_BUFFER_MS, online, fixedRandom), true);
+
+  const nightStart = 20 + GAME_START_BUFFER_MS;
+  assert.equal(room.night?.status, 'opening');
+  assert.equal(room.night?.transitionAt, nightStart + NIGHT_START_BUFFER_MS);
+  assert.equal(room.night?.deadline, null);
+  assert.ok(room.publicEvents.some(event => event.type === 'NIGHT_STARTED' && event.night === 1));
+  assert.equal(room.publicEvents.some(event => event.type === 'ROLE_WAKE'), false);
+  assert.equal(advanceClock(room, nightStart + NIGHT_START_BUFFER_MS - 1, online, fixedRandom), false);
+  assert.equal(advanceClock(room, nightStart + NIGHT_START_BUFFER_MS, online, fixedRandom), true);
+
+  const roleCallStart = nightStart + NIGHT_START_BUFFER_MS;
   assert.equal(room.night?.step, 'MAFIA', 'unconfigured Witch is skipped');
   assert.equal(room.night?.status, 'announcing');
   assert.equal(room.night?.deadline, null);
-  assert.equal(room.night?.transitionAt, 20 + NIGHT_START_BUFFER_MS + ROLE_ANNOUNCEMENT_WINDOW_MS);
+  assert.equal(room.night?.transitionAt, roleCallStart + ROLE_ANNOUNCEMENT_WINDOW_MS);
   assert.ok(room.publicEvents.some(event => event.type === 'ROLE_WAKE' && event.role === 'MAFIA'));
-  const actionStart = 20 + NIGHT_START_BUFFER_MS + ROLE_ANNOUNCEMENT_WINDOW_MS;
+  const actionStart = roleCallStart + ROLE_ANNOUNCEMENT_WINDOW_MS;
   assert.equal(advanceClock(room, actionStart - 1, online, fixedRandom), false);
   assert.equal(advanceClock(room, actionStart, online, fixedRandom), true);
   assert.equal(room.night?.status, 'active');
@@ -123,7 +138,11 @@ test('a delayed server alarm starts a fresh role announcement window when the ca
   const { room, online } = makeRoom(5);
   applyCommand(room, room.hostId, { type: 'START' }, 20, online, fixedRandom);
 
-  const lateOpeningAlarm = 20 + NIGHT_START_BUFFER_MS + 2_000;
+  const nightStart = 20 + GAME_START_BUFFER_MS;
+  assert.equal(advanceClock(room, nightStart, online, fixedRandom), true);
+  assert.equal(room.night?.status, 'opening');
+
+  const lateOpeningAlarm = nightStart + NIGHT_START_BUFFER_MS + 2_000;
   assert.equal(advanceClock(room, lateOpeningAlarm, online, fixedRandom), true);
   assert.equal(room.night?.status, 'announcing');
   assert.equal(room.night?.transitionAt, lateOpeningAlarm + ROLE_ANNOUNCEMENT_WINDOW_MS);

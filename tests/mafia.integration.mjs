@@ -16,7 +16,7 @@ async function enter(name, code) {
   return response.json();
 }
 
-async function wait(check, label, timeoutMs = 12_000) {
+async function wait(check, label, timeoutMs = 15_000) {
   const deadline = Date.now() + timeoutMs;
   while (!check()) {
     if (Date.now() > deadline) throw new Error('Timed out waiting for ' + label);
@@ -70,8 +70,9 @@ try {
   await wait(() => host.state.canStart, 'host start permission');
   await command(host, { type: 'START' }, () => host.state.phase === 'night', 'night phase');
   await wait(() => players.every(player => player.state.phase === 'night' && player.state.myRole), 'private role assignments');
-  assert.equal(host.state.night.status, 'opening', 'night begins with a server-owned eyes-closed buffer');
+  assert.equal(host.state.night.status, 'starting', 'night one begins with a server-owned game-start buffer');
   assert.ok(host.state.night.transitionAt > host.state.serverNow);
+  await wait(() => host.state.night?.status === 'opening', 'eyes-closed buffer after game start');
   await wait(() => host.state.night?.status === 'announcing', 'role wake-up announcement window');
   assert.equal(host.state.night.step, 'MAFIA', 'unconfigured Witch is skipped');
   assert.ok(host.state.publicEvents.some(event => event.type === 'NIGHT_STARTED'));

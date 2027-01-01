@@ -2,6 +2,17 @@ import type { NarrationPackId, PublicEvent } from '../../../../shared/mafia.ts';
 import { NARRATION_PACKS } from './packs/index.ts';
 import type { NarrationContext } from './types.ts';
 
+export const DEFAULT_NARRATION_CONTEXT: NarrationContext = {
+  gameId: 'default',
+  phase: 'night',
+  aliveCount: 5,
+  isEndgame: false,
+  peacefulNightStreak: 0,
+  noEliminationStreak: 0,
+  isFirstBlood: false,
+  bucketCounts: {},
+};
+
 function hashString(input: string): number {
   let hash = 2166136261;
   for (let i = 0; i < input.length; i++) {
@@ -46,7 +57,7 @@ function pickFromDeck<T>(items: T[], gameId: string | number, bucketKey: string,
 /** Public narration only. Never add roles, night choices or Detective results here. */
 export function narrationText(
   event: PublicEvent,
-  ctx: NarrationContext,
+  ctx: NarrationContext = DEFAULT_NARRATION_CONTEXT,
   packId: NarrationPackId = 'classic'
 ): string | null {
   const pack = NARRATION_PACKS[packId] ?? NARRATION_PACKS.classic;
