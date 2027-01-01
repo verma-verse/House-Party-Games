@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyCommand, createRoom, joinRoom, project } from '../worker/engine.ts';
+import { advanceClock, applyCommand, createRoom, joinRoom, nextAlarm, project } from '../worker/engine.ts';
 
 test('room creation, joining, host settings and kicking enforce lobby authority', () => {
   const room = createRoom('ABC234', 'Host', 0);
@@ -55,4 +55,91 @@ test('three players cannot start submissions', () => {
   const room = createRoom('ABC234', 'Host', 0);
   joinRoom(room, 'P2', 1); joinRoom(room, 'P3', 1);
   assert.throws(() => applyCommand(room, room.hostId, {type:'start'}, 2, new Set()), /four/);
+});
+
+function playingRoom(count = 4) {
+  const room = createRoom('ABC234', 'Host', 0);
+  for (let i = 1; i < count; i++) joinRoom(room, 'P' + i, 0);
+  const online = new Set(room.players.map(p => p.id));
+  const act = (id: string, command: Parameters<typeof applyCommand>[2], now = 1) => applyCommand(room, id, command, now, online);
+  act(room.hostId, {type:'start'});
+  for (const p of room.players) act(p.id, {type:'submit', cards:['card A', 'card B', 'card C']});
+  act(room.hostId, {type:'play'});
+  return {room, online, act};
+}
+test('turns alternate teams, cycle modes per pair and rotate actors fairly', () => {
+  const { room, online, act } = playingRoom();
+  const modes = ['description','description','password','password','charades','charades','description','description'];
+  const actors = { blue: new Set<string>(), green: new Set<string>() };
+  for (let i = 0; i < modes.length; i++) {
+    const turn = room.turn!;
+    assert.equal(turn.team, i % 2 === 0 ? 'blue' : 'green');
+    assert.equal(turn.mode, modes[i]);
+    actors[turn.team].add(turn.actorId);
+    act(turn.actorId, {type:'ready', turnId:turn.id}, 100_000 * i + 10);
+    assert.equal(nextAlarm(room), 100_000 * i + 60_010);
+    assert.equal(advanceClock(room, 100_000 * i + 60_010, online), true);
+  }
+  assert.equal(actors.blue.size, 2);
+  assert.equal(actors.green.size, 2);
+  assert.equal(room.deck.length, 12);
+});
+
+test('only actor sees or controls current card, pass preserves deck, correct scores once', () => {
+  const {room, online, act} = playingRoom();
+  const t = room.turn!;
+  const other = room.players.find(p => p.id !== t.actorId)!.id;
+  assert.equal(project(room, t.actorId, online, 1).prompt, undefined);
+  assert.throws(() => act(other, {type:'ready',turnId:t.id}), /current actor/);
+  act(t.actorId, {type:'ready',turnId:t.id});
+  const prompt = project(room, t.actorId, online, 2).prompt!;
+  assert.ok(prompt.text);
+  assert.equal(project(room, other, online, 2).prompt, undefined);
+  assert.ok(!JSON.stringify(project(room, other, online, 2)).includes(prompt.text));
+  assert.throws(() => act(other, {type:'correct',turnId:t.id,cardId:prompt.id}), /current actor/);
+  act(t.actorId, {type:'pass',turnId:t.id,cardId:prompt.id});
+  assert.equal(room.deck.length, 12);
+  const next = project(room,t.actorId,online,2).prompt!;
+  assert.notEqual(next.id,prompt.id);
+  act(t.actorId,{type:'correct',turnId:t.id,cardId:next.id});
+  assert.equal(room.scores.blue,1);
+  assert.equal(room.deck.length,11);
+  assert.throws(() => act(t.actorId,{type:'correct',turnId:t.id,cardId:next.id}), /no longer active/);
+  assert.throws(() => act(t.actorId,{type:'pass',turnId:t.id,cardId:room.deck[0].id},60_001), /expired/);
+});
+
+test('offline actor is replaced after grace; started timer survives disconnect', () => {
+  const {room, online, act} = playingRoom();
+  const first = room.turn!;
+  online.delete(first.actorId);
+  assert.equal(advanceClock(room, 100, online), true);
+  assert.equal(nextAlarm(room), 10_100);
+  assert.equal(advanceClock(room, 10_099, online), false);
+  assert.equal(advanceClock(room, 10_100, online), true);
+  assert.notEqual(room.turn!.actorId, first.actorId);
+  assert.equal(room.turn!.team, 'blue');
+  const replacement = room.turn!;
+  act(replacement.actorId, {type:'ready',turnId:replacement.id}, 20_000);
+  online.delete(replacement.actorId);
+  assert.equal(advanceClock(room, 21_000, online), false);
+  assert.equal(room.turn!.id, replacement.id);
+  advanceClock(room, 80_000, online);
+  assert.equal(room.turn!.team, 'green');
+});
+
+test('empty bowl and host manual ending produce authorized final team results', () => {
+  const {room, online, act} = playingRoom();
+  const t = room.turn!;
+  act(t.actorId, {type:'ready',turnId:t.id});
+  while(room.phase === 'playing') {
+    act(t.actorId, {type:'correct',turnId:t.id,cardId:room.deck[0].id});
+  }
+  assert.equal(room.winner,'blue');
+  assert.equal(room.scores.blue,12);
+  assert.equal(project(room,t.actorId,online,2).prompt,undefined);
+  assert.ok(room.players.every(p => !p.cards));
+  const another = playingRoom();
+  assert.throws(() => another.act(another.room.players[1].id,{type:'end'}),/Only the host/);
+  another.act(another.room.hostId,{type:'end'});
+  assert.equal(another.room.winner,'draw');
 });

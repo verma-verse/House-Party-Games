@@ -102,7 +102,7 @@ function Submission({ state, send, disabled, confirm }: { state: Snapshot; send:
   </div>;
 }
 
-function Teams({ state, send, disabled }: { state: Snapshot; send: (c: Command) => void; disabled: boolean }) {
+function Teams({ state, send, disabled, confirm }: { state: Snapshot; send: (c: Command) => void; disabled: boolean; confirm: (c: Confirmation) => void }) {
   const [selected, setSelected] = useState('');
   const host = state.self === state.hostId;
   const selectedPlayer = state.players.find(p => p.id === selected);
@@ -124,7 +124,57 @@ function Teams({ state, send, disabled }: { state: Snapshot; send: (c: Command) 
         </li>)}</ul>
       </section>;
     })}</div>
-    {host && <p className="text-sm text-moss-muted">Timed gameplay is coming next.</p>}
+    {host && <button className={primary + ' w-full'} disabled={disabled} onClick={() => confirm({ title: 'Start Fishbowl?', description: 'Teams will be locked and Team Blue will go first.', confirmLabel: 'Start', onConfirm: () => send({ type: 'play' }) })}>Start playing</button>}
+  </div>;
+}
+
+const MODE_INSTRUCTIONS = {
+  description: 'Describe the card without saying the words on it.',
+  password: 'Give a single-word clue. Your team guesses aloud.',
+  charades: 'Act out the card without speaking.',
+};
+function Scoreboard({ state }: { state: Snapshot }) {
+  return <div className="grid grid-cols-2 gap-3" aria-label="Team scores">
+    <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4 text-blue-800"><p className="text-sm font-bold">Team Blue</p><p className="mt-1 text-4xl font-extrabold tabular-nums">{state.scores.blue}</p></div>
+    <div className="rounded-2xl border border-green-200 bg-green-50 p-4 text-green-800"><p className="text-sm font-bold">Team Green</p><p className="mt-1 text-4xl font-extrabold tabular-nums">{state.scores.green}</p></div>
+  </div>;
+}
+function Gameplay({ state, send, disabled, connected, clockOffset }: { state: Snapshot; send: (c: Command) => void; disabled: boolean; connected: boolean; clockOffset: number }) {
+  const turn = state.turn!;
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 200); return () => window.clearInterval(timer); }, []);
+  const clock = Math.min(state.settings.turnSeconds, Math.max(0, Math.ceil(((turn.deadline ?? (now + clockOffset)) - (now + clockOffset)) / 1000)));
+  const actor = state.players.find(p => p.id === turn.actorId);
+  const me = actor?.id === state.self;
+  const started = turn.deadline !== null;
+  const prompt = connected && clock > 0 ? state.prompt : undefined;
+  const team = turn.team === 'blue' ? 'Team Blue' : 'Team Green';
+  const myTeam = state.players.find(p => p.id === state.self)?.team;
+  return <div className="mx-auto max-w-2xl space-y-4">
+    <div className={'sticky z-10 bg-paper pb-3 ' + (state.self === state.hostId ? 'top-[73px]' : 'top-0')}><Scoreboard state={state}/></div>
+    <section className={panel + ' text-center'}>
+      <div className="flex flex-wrap justify-between gap-2 text-sm font-bold text-moss-muted"><span>{MODE_LABEL[turn.mode]}</span><span>{state.cardsRemaining} cards left</span></div>
+      <div className={'mx-auto mt-6 inline-block rounded-full px-4 py-2 text-sm font-bold ' + (turn.team === 'blue' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800')}>{team} guesses</div>
+      <h2 className="mt-4 break-words text-3xl font-extrabold tracking-tight">{me ? 'Your turn!' : actor?.name + ' is up'}</h2>
+      <p className="mt-2 text-sm text-moss-muted">{MODE_INSTRUCTIONS[turn.mode]}</p>
+      {started ? <div className={'my-4 text-6xl sm:text-7xl font-extrabold tabular-nums ' + (clock <= 10 ? 'text-red-700' : '')} aria-label="Time remaining">{Math.floor(clock / 60)}:{String(clock % 60).padStart(2, '0')}</div> : <div className="my-6 text-4xl font-extrabold tabular-nums">{state.settings.turnSeconds}s</div>}
+      {!started ? me ? <button className={primary + ' w-full'} disabled={disabled} onClick={() => send({ type: 'ready', turnId: turn.id })}>Ready · Start timer</button> : <p className="rounded-xl bg-paper p-4 font-semibold">{actor?.online ? 'Waiting for ' + actor.name + ' to start…' : 'Actor is offline. Finding a replacement shortly…'}</p>
+       : me ? prompt ? <>
+         <div className="my-4 min-h-28 rounded-2xl border border-line bg-paper p-5 sm:min-h-36 sm:p-6 flex items-center justify-center"><span className="break-words min-w-0 text-3xl font-extrabold">{prompt.text}</span></div>
+         <div className="grid grid-cols-2 gap-3"><button className={secondary} disabled={disabled} onClick={() => send({type:'pass',turnId:turn.id,cardId:prompt.id})}>Pass</button><button className="rounded-xl bg-green-700 px-4 py-3 font-bold text-white hover:bg-green-800 disabled:opacity-40" disabled={disabled} onClick={() => send({type:'correct',turnId:turn.id,cardId:prompt.id})}>Correct +1</button></div>
+       </> : <p className="rounded-xl bg-paper p-4 font-semibold">{clock === 0 ? 'Time is up! Preparing next turn…' : 'Reconnecting to the game…'}</p>
+       : <p className="rounded-xl bg-paper p-4 text-lg font-bold">{clock === 0 ? 'Time is up! Preparing next turn…' : myTeam === turn.team ? 'Guess out loud!' : 'Watch the other team play.'}</p>}
+    </section>
+    <p className="text-center text-sm text-moss-muted">You are on {myTeam === 'blue' ? 'Team Blue' : 'Team Green'}.</p>
+  </div>;
+}
+function Results({ state }: { state: Snapshot }) {
+  return <div className="mx-auto max-w-2xl space-y-4">
+    <Scoreboard state={state}/>
+    <section className={panel + ' text-center'}><p className="font-bold text-moss-muted">Final result</p><h2 className="my-5 text-4xl font-extrabold tracking-tight">{state.winner === 'draw' ? "It's a draw!" : state.winner === 'blue' ? 'Team Blue wins!' : 'Team Green wins!'}</h2>
+      <Link className={primary + ' inline-block'} to="/fishbowl">Play again</Link>
+    </section>
+    <div className="grid grid-cols-2 gap-3">{(['blue','green'] as const).map(team => <section key={team} className={panel}><h3 className="mb-3 font-extrabold">{team === 'blue' ? 'Team Blue' : 'Team Green'}</h3>{state.players.filter(p => p.team === team).map(p => <p key={p.id} className="break-words py-1">{p.name}</p>)}</section>)}</div>
   </div>;
 }
 
@@ -134,12 +184,12 @@ export function FishbowlRoomPage() {
   const location = useLocation();
   const token = (location.state as { token?: string } | null)?.token || savedToken(code);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
-  const { state, status, error, send, pending } = useRoom(code, token);
+  const { state, status, error, send, pending, clockRef } = useRoom(code, token);
   const navigate = useNavigate();
   const [leaving, setLeaving] = useState(false);
   useGameNavigationGuard({
     isGameActive: () => !leaving && Boolean(state && state.phase !== 'finished'),
-    isPlayRoute: path => path === codePath(code),
+    isPlayRoute: path => path.toUpperCase().replace(/\/$/, '') === codePath(code).toUpperCase(),
     isDialogOpen: () => !!confirmation,
     onDismissDialog: () => setConfirmation(null),
     onConfirmExit: () => setConfirmation({ title: 'Leave this room?', description: 'The room stays open. You can reconnect using the same invite link on this device.', confirmLabel: 'Leave', onConfirm: () => { setLeaving(true); } }),
@@ -148,10 +198,12 @@ export function FishbowlRoomPage() {
   if (leaving) return <LeaveRoom navigate={navigate} />;
   if (!ROOM_CODE.test(code)) return <PageShell deviceLabel="Multiplayer"><p>Invalid room code.</p><Link to="/fishbowl">Back to Fishbowl</Link></PageShell>;
   if (!token || status === 'invalid') return <PageShell deviceLabel="Multiplayer">{error && <p className="mb-4 text-center text-red-700">{error}</p>}<EntryForm key={code} roomCode={code} /></PageShell>;
-  return <PageShell deviceLabel="Multiplayer">
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm font-bold text-moss-muted">Fishbowl · {code}</p><h1 className="mt-1 text-4xl font-extrabold tracking-tight"> {state?.phase === 'lobby' ? 'Lobby' : state?.phase === 'submission' ? 'Secret cards' : state?.phase === 'teams' ? 'Your teams' : 'Fishbowl'} </h1></div><p role="status" className="text-sm font-semibold text-moss-muted">{status === 'connected' ? 'Connected' : status === 'replaced' ? 'Connected in another tab' : 'Reconnecting…'}</p></div>
+  const disabled = pending || status !== 'connected';
+  const endable = state?.self === state?.hostId && Boolean(state && ['submission','teams','playing'].includes(state.phase));
+  return <PageShell deviceLabel="Multiplayer" onEndGame={endable ? () => setConfirmation({ title: 'End Fishbowl?', description: 'End the game for everyone and display the current scores and winner.', confirmLabel: 'End game', onConfirm: () => send({type:'end'}) }) : undefined}>
+    <div className={ (state?.phase === 'playing' ? 'mb-3' : 'mb-6') + ' flex flex-wrap items-end justify-between gap-3' }><div><p className="text-sm font-bold text-moss-muted">Fishbowl · {code}</p><h1 className={(state?.phase === 'playing' ? 'text-2xl' : 'text-4xl') + ' mt-1 font-extrabold tracking-tight'}> {state?.phase === 'lobby' ? 'Lobby' : state?.phase === 'submission' ? 'Secret cards' : state?.phase === 'teams' ? 'Your teams' : state?.phase === 'finished' ? 'Game over' : 'Fishbowl'} </h1></div><p role="status" className="text-sm font-semibold text-moss-muted">{status === 'connected' ? 'Connected' : status === 'replaced' ? 'Connected in another tab' : 'Reconnecting…'}</p></div>
     {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-red-800">{error}</p>}
-    {!state ? <div className={panel}><p>{status === 'replaced' ? 'Reload this page to reconnect.' : 'Connecting to room…'}</p><Link className="mt-3 block text-moss underline" to="/fishbowl">Back to Fishbowl</Link></div> : state.phase === 'lobby' ? <Lobby state={state} send={send} disabled={pending || status !== 'connected'} confirm={setConfirmation} /> : state.phase === 'submission' ? <Submission state={state} send={send} disabled={pending || status !== 'connected'} confirm={setConfirmation} /> : <Teams state={state} send={send} disabled={pending || status !== 'connected'} />}
+    {!state ? <div className={panel}><p>{status === 'replaced' ? 'Reload this page to reconnect.' : 'Connecting to room…'}</p><Link className="mt-3 block text-moss underline" to="/fishbowl">Back to Fishbowl</Link></div> : state.phase === 'lobby' ? <Lobby state={state} send={send} disabled={pending || status !== 'connected'} confirm={setConfirmation} /> : state.phase === 'submission' ? <Submission state={state} send={send} disabled={pending || status !== 'connected'} confirm={setConfirmation} /> : state.phase === 'teams' ? <Teams state={state} send={send} disabled={disabled} confirm={setConfirmation} /> : state.phase === 'playing' && state.turn ? <Gameplay state={state} send={send} disabled={disabled} connected={status === 'connected'} clockOffset={clockRef.current} /> : <Results state={state} />}
     {confirmation && <ConfirmDialog confirmation={confirmation} onDismiss={() => setConfirmation(null)} />}
   </PageShell>;
 }

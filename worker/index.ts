@@ -91,6 +91,7 @@ export class FishbowlRoom extends DurableObject<Env> {
     if (!room || room.expiresAt > now) return room;
     for (const socket of this.ctx.getWebSockets()) socket.close(4003, 'Room expired');
     await this.ctx.storage.deleteAll();
+    await this.ctx.storage.deleteAlarm();
     return undefined;
   }
   async fetch(request: Request): Promise<Response> {
@@ -151,6 +152,7 @@ export class FishbowlRoom extends DurableObject<Env> {
         }
         if (advanceClock(room, now, this.online())) { await this.save(room); this.broadcast(room); }
         applyCommand(room, playerId!, data as Command, now, this.online());
+        advanceClock(room, now, this.online());
         await this.save(room);
         this.broadcast(room);
       } catch (error) { this.send(socket, { type: 'error', message: errorText(error) }); }
