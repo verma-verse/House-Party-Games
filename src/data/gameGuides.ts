@@ -32,7 +32,7 @@ export const GAME_GUIDES: Record<string, GameGuide> = {
     title: "Mr. White",
     category: "Social deduction",
     players: "3–30 players",
-    devices: "One phone passed around",
+    devices: "One shared phone or one phone per player",
     summary: "Everyone gets a secret word or role. Give one-word clues, spot the impostors, and try not to reveal too much.",
     objective: "Civilians try to identify every impostor. Undercover players try to blend in until their side can take over. Mr. White has no word at all—but gets one chance to guess the Civilian word when eliminated.",
     playPath: "/mr-white",
@@ -40,7 +40,7 @@ export const GAME_GUIDES: Record<string, GameGuide> = {
     sections: [
       {
         title: "Set up the game",
-        intro: "Mr. White is a pass-the-phone game. You do not need a separate device for every player.",
+        intro: "Choose Pass the phone for a shared device, or Online room to play on individual phones in the same physical group.",
         steps: [
           "Enter everyone's names and choose how many Undercover and Mr. White players to include.",
           "Choose a word difficulty: Easy, Medium or Hard. Select a category or use mixed categories.",
@@ -71,7 +71,7 @@ export const GAME_GUIDES: Record<string, GameGuide> = {
           "Repeat until everyone has seen their information, then begin the first round."
         ],
         bullets: [
-          "A reveal is one-time only and cannot be opened again.",
+          "In Pass the phone mode, a reveal is one-time only. In Online room mode, your own word can be revealed again and hides automatically after a few seconds.",
           "Do not let anyone else see your screen or reveal."
         ]
       },
@@ -89,6 +89,17 @@ export const GAME_GUIDES: Record<string, GameGuide> = {
           "Eliminated players do not speak or vote in later rounds.",
           "Eliminated players' roles stay hidden until the game ends, except when the eliminated player is Mr. White."
         ]
+      },
+      {
+        title: "Playing in an online room",
+        steps: [
+          "Have the host create a room and share the invite link or room code. Everyone joins with their own name.",
+          "The host configures roles and words, then starts. Privately reveal your word and mark yourself ready.",
+          "Give clues aloud. The current speaker or host advances; the host can skip a turn without eliminating anyone.",
+          "The host can record a physical vote or start a secret digital vote. Each living player votes once for another living player. The most votes eliminates that player; a tie eliminates nobody.",
+          "The group judges an eliminated Mr. White's spoken guess, and the host records the decision. At game over, the host can replay with the same room."
+        ],
+        note: "Reconnect using the same invite link on the same device. A stalled digital vote can be canceled by the host."
       },
       {
         title: "Mr. White's last chance",

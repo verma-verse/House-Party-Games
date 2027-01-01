@@ -18,7 +18,8 @@
     "test:integration": "node tests/fishbowl.integration.mjs",
     "deploy:frontend": "wrangler deploy --config wrangler.jsonc",
     "test:integration:who": "node tests/who-am-i.integration.mjs",
-    "test:integration:mafia": "node tests/mafia.integration.mjs"
+    "test:integration:mafia": "node tests/mafia.integration.mjs",
+    "test:integration:mr-white": "node tests/mr-white.integration.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",
