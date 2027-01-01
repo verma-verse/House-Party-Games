@@ -91,7 +91,9 @@ export function joinRoom(room: Room, name: unknown, now: number): Player {
   return player;
 }
 
-function emit(room: Room, event: Omit<PublicEvent, 'id' | 'at'>, now: number): void {
+type PublicEventDraft = PublicEvent extends infer Event ? Event extends PublicEvent ? Omit<Event, 'id' | 'at'> : never : never;
+
+function emit(room: Room, event: PublicEventDraft, now: number): void {
   room.publicEvents.push({ ...event, id: room.nextEventId++, at: now } as PublicEvent);
   if (room.publicEvents.length > 100) room.publicEvents.splice(0, room.publicEvents.length - 100);
 }
