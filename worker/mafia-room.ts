@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { ROOM_TTL } from '../shared/mafia.ts';
 import type { Command, Room, ServerMessage, Snapshot } from '../shared/mafia.ts';
 import {
   advanceClock,
@@ -141,10 +142,11 @@ export class MafiaRoom extends DurableObject<Env> {
             }
           }
           socket.serializeAttachment({ playerId });
-          handleReconnect(room, playerId);
+          // A reconnect at/after the grace deadline must not cancel an already-due handover.
           advanceClock(room, now, this.online());
+          handleReconnect(room, playerId);
           room.updatedAt = now;
-          room.expiresAt = now + 12 * 60 * 60 * 1000;
+          room.expiresAt = now + ROOM_TTL;
           await this.save(room);
           this.broadcast(room);
           return;
@@ -158,6 +160,10 @@ export class MafiaRoom extends DurableObject<Env> {
         await this.save(room);
         this.broadcast(room);
       } catch (error) {
+        // advanceClock may have moved the game forward before rejecting a stale command.
+        // Persist and broadcast that authoritative transition even when the command is invalid.
+        await this.save(room);
+        this.broadcast(room);
         this.send(socket, { type: 'error', message: errorText(error) });
       }
     });
