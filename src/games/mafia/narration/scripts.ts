@@ -22,6 +22,8 @@ export function narrationText(event: PublicEvent): string | null {
       return 'Discussion is open. You may discuss and vote now. The host will close the round.';
     case 'DISCUSSION_WARNING':
       return 'Discussion time is over. Please move towards a vote.';
+    case 'NO_ELIMINATION':
+      return 'The group did not reach the required majority. Nobody was eliminated.';
     case 'PLAYER_ELIMINATED':
       return event.cause === 'VOTE'
         ? event.playerName + ' has been eliminated by the group.'
