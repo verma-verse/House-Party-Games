@@ -558,7 +558,7 @@ export function advanceClock(
   if (room.hostTransferDeadline !== undefined && now >= room.hostTransferDeadline) {
     const formerHostId = room.hostId;
     const nextHost = room.players
-      .filter(player => player.id !== formerHostId && online.has(player.id))
+      .filter(player => player.id !== formerHostId && !room.formerHostIds.includes(player.id) && online.has(player.id))
       .sort((a, b) => a.joinedAt - b.joinedAt)[0];
     delete room.hostTransferDeadline;
     if (formerHostId && !room.formerHostIds.includes(formerHostId)) room.formerHostIds.push(formerHostId);
