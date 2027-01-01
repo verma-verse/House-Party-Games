@@ -1,6 +1,8 @@
 import {
   ACTION_CONFIRMATION_MS,
   DEFAULT_SETTINGS,
+  NIGHT_START_BUFFER_MS,
+  ROLE_ANNOUNCEMENT_WINDOW_MS,
   HOST_RECONNECT_GRACE_MS,
   INACTIVE_ROLE_DELAY_MAX_MS,
   INACTIVE_ROLE_DELAY_MIN_MS,
@@ -159,30 +161,25 @@ function livingRoleHolders(room: Room, role: CharacterRole): Player[] {
   return livingPlayers(room).filter(player => player.role === role);
 }
 
-function appendStageStart(room: Room, step: NightStep, now: number, random: () => number): void {
+function appendStageStart(room: Room, step: NightStep, now: number): void {
   if (!room.night) return;
   const role = step === 'MAFIA' ? 'MAFIA' : step;
-
-  // A role is part of this game's script when it was assigned at setup, even if
-  // every holder has since been eliminated. Never announce a role not in the roster.
   if (!room.players.some(player => player.role === role)) {
     const order = stageOrder();
     const next = order[order.indexOf(step) + 1];
-    if (next) appendStageStart(room, next, now, random);
-    else resolveNight(room, now, random);
+    if (next) appendStageStart(room, next, now);
+    else resolveNight(room, now);
     return;
   }
-
   room.night.step = step;
   room.night.status = 'announcing';
   room.night.stageStartedAt = now;
   room.night.deadline = null;
-  room.night.transitionAt = null;
+  room.night.transitionAt = now + ROLE_ANNOUNCEMENT_WINDOW_MS;
   emit(room, { type: 'ROLE_WAKE', role: step }, now);
-  room.night.wakeEventId = room.nextEventId - 1;
 }
 
-function beginNight(room: Room, now: number, random: () => number): void {
+function beginNight(room: Room, now: number): void {
   for (const player of livingPlayers(room)) {
     if (player.role && hasNightPower(player.role)) player.abilityStatus = 'AVAILABLE';
   }
@@ -192,23 +189,21 @@ function beginNight(room: Room, now: number, random: () => number): void {
   room.night = {
     number: room.nightNumber,
     step: 'WITCH',
-    status: 'announcing',
+    status: 'opening',
     stageStartedAt: now,
-    wakeEventId: 0,
     deadline: null,
-    transitionAt: null,
+    transitionAt: now + NIGHT_START_BUFFER_MS,
     mafiaVotes: {},
     mafiaFinalized: false,
   };
   emit(room, { type: 'NIGHT_STARTED', night: room.nightNumber }, now);
-  appendStageStart(room, 'WITCH', now, random);
 }
 
 function stageOrder(): NightStep[] {
   return ['WITCH', 'MAFIA', 'DETECTIVE', 'DOCTOR'];
 }
 
-function advanceNightStage(room: Room, now: number, random: () => number): void {
+function advanceNightStage(room: Room, now: number): void {
   if (!room.night) return;
   const current = room.night;
   const targetWasSubmitted = current.step === 'WITCH'
@@ -223,11 +218,10 @@ function advanceNightStage(room: Room, now: number, random: () => number): void 
     const role = current.step === 'MAFIA' ? 'MAFIA' : current.step;
     for (const holder of livingRoleHolders(room, role)) holder.abilityStatus = 'UNUSED';
   }
-  emit(room, { type: 'ROLE_SLEEP', role: room.night.step }, now);
   const order = stageOrder();
   const next = order[order.indexOf(room.night.step) + 1];
-  if (next) appendStageStart(room, next, now, random);
-  else resolveNight(room, now, random);
+  if (next) appendStageStart(room, next, now);
+  else resolveNight(room, now);
 }
 
 function uniqueMafiaLeader(votes: Record<string, string>): { targetId: string; count: number } | null {
@@ -254,7 +248,7 @@ function checkWinner(room: Room, now: number): Winner | undefined {
   return winner;
 }
 
-function resolveNight(room: Room, now: number, random: () => number): void {
+function resolveNight(room: Room, now: number): void {
   const night = room.night;
   if (!night) return;
   const witchTarget = night.witchTargetId ? room.players.find(p => p.id === night.witchTargetId) : undefined;
@@ -325,6 +319,7 @@ function beginConfirmation(room: Room, now: number): void {
   room.night.status = 'confirming';
   room.night.deadline = null;
   room.night.transitionAt = now + ACTION_CONFIRMATION_MS;
+  emit(room, { type: 'ROLE_SLEEP', role: room.night.step }, now);
 }
 
 function startGame(room: Room, now: number, online: Set<string>, random: () => number): void {
@@ -339,7 +334,7 @@ function startGame(room: Room, now: number, online: Set<string>, random: () => n
   room.previousTargets = {};
   room.discussion = undefined;
   emit(room, { type: 'GAME_STARTED' }, now);
-  beginNight(room, now, random);
+  beginNight(room, now);
 }
 
 function handleDetonation(room: Room, player: Player, targetId: string, now: number): void {
@@ -359,7 +354,7 @@ function handleDetonation(room: Room, player: Player, targetId: string, now: num
   checkWinner(room, now);
 }
 
-function resolveDiscussion(room: Room, now: number, random: () => number): void {
+function resolveDiscussion(room: Room, now: number): void {
   const discussion = room.discussion;
   if (!discussion) return;
   const living = livingPlayers(room);
@@ -382,7 +377,7 @@ function resolveDiscussion(room: Room, now: number, random: () => number): void 
   }
   if (!eliminated) emit(room, { type: 'NO_ELIMINATION' }, now);
   if (checkWinner(room, now)) return;
-  beginNight(room, now, random);
+  beginNight(room, now);
 }
 
 export function applyCommand(
@@ -414,28 +409,6 @@ export function applyCommand(
       requireRule(playerId === room.hostId && room.phase === 'lobby', 'Only the host can start the game.');
       startGame(room, now, online, random);
       break;
-    case 'NARRATION_COMPLETE': {
-      requireRule(playerId === room.hostId, 'Only the host can confirm role narration.');
-      requireRule(
-        room.phase === 'night'
-          && room.night?.status === 'announcing'
-          && room.night.wakeEventId === command.eventId,
-        'There is no matching role wake-up narration to complete.',
-      );
-      const role = room.night.step === 'MAFIA' ? 'MAFIA' : room.night.step;
-      if (livingRoleHolders(room, role).length === 0) {
-        const range = INACTIVE_ROLE_DELAY_MAX_MS - INACTIVE_ROLE_DELAY_MIN_MS;
-        const delay = INACTIVE_ROLE_DELAY_MIN_MS + Math.floor(random() * (range + 1));
-        room.night.status = 'inactive';
-        room.night.deadline = null;
-        room.night.transitionAt = now + delay;
-      } else {
-        room.night.status = 'active';
-        room.night.deadline = now + room.settings.nightActionSeconds * 1000;
-        room.night.transitionAt = null;
-      }
-      break;
-    }
     case 'NIGHT_ACTION': {
       requireRule(room.phase === 'night' && room.night?.status === 'active', 'There is no active night action.');
       requireRule(room.night.deadline !== null && now < room.night.deadline, 'The night action window has expired.');
@@ -504,7 +477,7 @@ export function applyCommand(
       break;
     case 'PROCEED':
       requireRule(playerId === room.hostId && room.phase === 'discussion', 'Only the host can close discussion and proceed.');
-      resolveDiscussion(room, now, random);
+      resolveDiscussion(room, now);
       break;
     case 'REMATCH':
       requireRule(playerId === room.hostId && room.phase === 'game_over', 'Only the host can start a rematch after the game ends.');
@@ -582,7 +555,6 @@ export function advanceClock(
   random: () => number = secureRandom,
 ): boolean {
   let changed = false;
-
   if (room.hostTransferDeadline !== undefined && now >= room.hostTransferDeadline) {
     const formerHostId = room.hostId;
     const nextHost = room.players
@@ -593,26 +565,50 @@ export function advanceClock(
     if (nextHost) {
       room.hostId = nextHost.id;
       emit(room, { type: 'HOST_CHANGED', hostId: nextHost.id, hostName: nextHost.name }, now);
-    } else {
-      // The former host's grace period has expired. Leave the room hostless until
-      // another eligible player reconnects; the former host cannot reclaim the slot.
-      room.hostId = '';
-    }
+    } else room.hostId = '';
     changed = true;
   }
 
   if (room.phase === 'night' && room.night) {
-    const night = room.night;
-    if (night.status === 'confirming' && night.transitionAt !== null && now >= night.transitionAt) {
-      advanceNightStage(room, night.transitionAt, random);
-      changed = true;
-    } else if (night.status === 'inactive' && night.transitionAt !== null && now >= night.transitionAt) {
-      advanceNightStage(room, night.transitionAt, random);
-      changed = true;
-    } else if (night.status === 'active' && night.deadline !== null && now >= night.deadline) {
-      // A timed-out action is simply unused. Mafia needs explicit finalization; plurality alone is not enough.
-      advanceNightStage(room, night.deadline, random);
-      changed = true;
+    // Catch up from scheduled timestamps if a Durable Object alarm is delivered late.
+    let transitions = 0;
+    while (room.phase === 'night' && room.night && transitions++ < 16) {
+      const night = room.night;
+      const transitionDue = night.transitionAt !== null && now >= night.transitionAt;
+      if (night.status === 'opening' && transitionDue) {
+        appendStageStart(room, 'WITCH', night.transitionAt!);
+        changed = true;
+        continue;
+      }
+      if (night.status === 'announcing' && transitionDue) {
+        const transitionAt = night.transitionAt!;
+        const role = night.step === 'MAFIA' ? 'MAFIA' : night.step;
+        if (livingRoleHolders(room, role).length === 0) {
+          const range = INACTIVE_ROLE_DELAY_MAX_MS - INACTIVE_ROLE_DELAY_MIN_MS;
+          const delay = INACTIVE_ROLE_DELAY_MIN_MS + Math.floor(random() * (range + 1));
+          night.status = 'inactive';
+          night.deadline = null;
+          night.transitionAt = transitionAt + delay;
+          emit(room, { type: 'ROLE_SLEEP', role: night.step }, transitionAt);
+        } else {
+          night.status = 'active';
+          night.deadline = transitionAt + room.settings.nightActionSeconds * 1000;
+          night.transitionAt = null;
+        }
+        changed = true;
+        continue;
+      }
+      if ((night.status === 'confirming' || night.status === 'inactive') && transitionDue) {
+        advanceNightStage(room, night.transitionAt!);
+        changed = true;
+        continue;
+      }
+      if (night.status === 'active' && night.deadline !== null && now >= night.deadline) {
+        beginConfirmation(room, night.deadline);
+        changed = true;
+        continue;
+      }
+      break;
     }
   }
 
@@ -621,7 +617,6 @@ export function advanceClock(
     emit(room, { type: 'DISCUSSION_WARNING' }, room.discussion.warningDeadline);
     changed = true;
   }
-
   if (changed) room.updatedAt = now;
   return changed;
 }
@@ -630,7 +625,7 @@ export function nextAlarm(room: Room): number {
   const deadlines = [room.expiresAt, room.hostTransferDeadline ?? Infinity];
   if (room.phase === 'night' && room.night) {
     if (room.night.status === 'active' && room.night.deadline !== null) deadlines.push(room.night.deadline);
-    if ((room.night.status === 'confirming' || room.night.status === 'inactive') && room.night.transitionAt !== null) deadlines.push(room.night.transitionAt);
+    if (room.night.transitionAt !== null && ['opening', 'announcing', 'confirming', 'inactive'].includes(room.night.status)) deadlines.push(room.night.transitionAt);
   }
   if (room.phase === 'discussion' && room.discussion && !room.discussion.warningSent) deadlines.push(room.discussion.warningDeadline);
   return Math.min(...deadlines);
@@ -680,7 +675,6 @@ export function project(room: Room, self: string, online: Set<string>, now: numb
       step: room.night.step,
       status: room.night.status,
       stageStartedAt: room.night.stageStartedAt,
-      wakeEventId: room.night.wakeEventId,
       deadline: room.night.deadline,
       transitionAt: room.night.transitionAt,
       ...(isMafia && room.night.step === 'MAFIA' ? {

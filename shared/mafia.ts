@@ -3,6 +3,8 @@ export const MAX_PLAYERS = 30;
 export const ROOM_CODE = /^[A-HJ-NP-Z2-9]{6}$/;
 export const ROOM_TTL = 12 * 60 * 60 * 1000;
 export const HOST_RECONNECT_GRACE_MS = 30_000;
+export const NIGHT_START_BUFFER_MS = 3_000;
+export const ROLE_ANNOUNCEMENT_WINDOW_MS = 3_000;
 export const ACTION_CONFIRMATION_MS = 3_000;
 export const INACTIVE_ROLE_DELAY_MIN_MS = 5_000;
 export const INACTIVE_ROLE_DELAY_MAX_MS = 15_000;
@@ -29,7 +31,7 @@ export type WinContribution = 'MAFIA' | 'NON_MAFIA';
 export type AbilityStatus = 'AVAILABLE' | 'USED' | 'NULLIFIED' | 'UNUSED' | 'INACTIVE';
 export type GamePhase = 'lobby' | 'night' | 'discussion' | 'game_over';
 export type NightStep = 'WITCH' | 'MAFIA' | 'DETECTIVE' | 'DOCTOR';
-export type StageStatus = 'announcing' | 'active' | 'confirming' | 'inactive';
+export type StageStatus = 'opening' | 'announcing' | 'active' | 'confirming' | 'inactive';
 export type Winner = 'TOWN' | 'MAFIA';
 
 export interface GameSettings {
@@ -66,8 +68,6 @@ export interface NightState {
   step: NightStep;
   status: StageStatus;
   stageStartedAt: number;
-  /** Public ROLE_WAKE event that the host must finish narrating before the stage clock starts. */
-  wakeEventId: number;
   deadline: number | null;
   transitionAt: number | null;
   witchTargetId?: string;
@@ -128,7 +128,6 @@ export type Command =
   | { type: 'READY'; ready: boolean }
   | { type: 'CONFIGURE'; settings: GameSettings }
   | { type: 'START' }
-  | { type: 'NARRATION_COMPLETE'; eventId: number }
   | { type: 'NIGHT_ACTION'; targetId: string }
   | { type: 'MAFIA_VOTE'; targetId: string }
   | { type: 'FINALIZE_KILL' }
@@ -153,7 +152,6 @@ export interface NightSnapshot {
   step: NightStep;
   status: StageStatus;
   stageStartedAt: number;
-  wakeEventId: number;
   deadline: number | null;
   transitionAt: number | null;
   /** Mafia-only aggregate tally. Never includes individual ballots. */

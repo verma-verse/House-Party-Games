@@ -70,14 +70,13 @@ try {
   await wait(() => host.state.canStart, 'host start permission');
   await command(host, { type: 'START' }, () => host.state.phase === 'night', 'night phase');
   await wait(() => players.every(player => player.state.phase === 'night' && player.state.myRole), 'private role assignments');
-  assert.equal(host.state.night.status, 'announcing', 'the role timer waits for its wake-up narration');
-  const wakeEventId = host.state.night.wakeEventId;
-  await command(
-    host,
-    { type: 'NARRATION_COMPLETE', eventId: wakeEventId },
-    () => host.state.night?.status === 'active',
-    'host wake-up narration acknowledgement',
-  );
+  assert.equal(host.state.night.status, 'opening', 'night begins with a server-owned eyes-closed buffer');
+  assert.ok(host.state.night.transitionAt > host.state.serverNow);
+  await wait(() => host.state.night?.status === 'announcing', 'role wake-up announcement window');
+  assert.equal(host.state.night.step, 'MAFIA', 'unconfigured Witch is skipped');
+  assert.ok(host.state.publicEvents.some(event => event.type === 'NIGHT_STARTED'));
+  assert.ok(host.state.publicEvents.some(event => event.type === 'ROLE_WAKE' && event.role === 'MAFIA'));
+  await wait(() => host.state.night?.status === 'active', 'server starts action timer after fixed announcement window');
 
   const assigned = players.map(player => player.state.myRole);
   assert.equal(assigned.filter(role => role === 'MAFIA').length, 1);

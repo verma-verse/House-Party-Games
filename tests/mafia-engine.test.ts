@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { GameSettings, NightStep, Room } from '../shared/mafia.ts';
-import { DEFAULT_SETTINGS, MIN_PLAYERS } from '../shared/mafia.ts';
+import { DEFAULT_SETTINGS, MIN_PLAYERS, NIGHT_START_BUFFER_MS, ROLE_ANNOUNCEMENT_WINDOW_MS, ACTION_CONFIRMATION_MS } from '../shared/mafia.ts';
 import {
   advanceClock,
   applyCommand,
@@ -48,7 +48,6 @@ function setNight(room: Room, step: NightStep, now = 100, deadline = 10_000) {
     step,
     status: 'active',
     stageStartedAt: now,
-    wakeEventId: 0,
     deadline,
     transitionAt: null,
     mafiaVotes: {},
@@ -57,18 +56,16 @@ function setNight(room: Room, step: NightStep, now = 100, deadline = 10_000) {
   room.discussion = undefined;
 }
 
-function acknowledgeWake(room: Room, online: Set<string>, now: number) {
-  if (room.night?.status !== 'announcing') return;
-  applyCommand(
-    room,
-    room.hostId,
-    { type: 'NARRATION_COMPLETE', eventId: room.night.wakeEventId },
-    now,
-    online,
-    fixedRandom,
-  );
+function advanceRoleCall(room: Room, online: Set<string>, now: number) {
+  if (room.night?.status === 'opening' && room.night.transitionAt !== null) {
+    advanceClock(room, room.night.transitionAt, online, fixedRandom);
+  }
+  if (room.night?.status === 'announcing') {
+    room.night.status = 'active';
+    room.night.deadline = now + room.settings.nightActionSeconds * 1000;
+    room.night.transitionAt = null;
+  }
 }
-
 test('role configuration enforces player count, optional-role minimums and one Villager', () => {
   assert.doesNotThrow(() => validateSettings({ ...DEFAULT_SETTINGS, mafiaCount: 1 }, 5));
   assert.doesNotThrow(() => validateSettings({ ...DEFAULT_SETTINGS, nightActionSeconds: 10.5, discussionMinutes: 1.25 }, 8));
@@ -102,48 +99,43 @@ test('start assigns exactly the configured roles and leaves at least one Village
   assert.equal(room.phase, 'night');
 });
 
-test('a role action clock starts only after the host acknowledges the completed wake-up narration', () => {
+test('night start uses a 3-second eyes-closed buffer followed by a 3-second role announcement window', () => {
   const { room, online } = makeRoom(5);
   applyCommand(room, room.hostId, { type: 'START' }, 20, online, fixedRandom);
-
-  assert.equal(room.night?.step, 'MAFIA', 'Witch is skipped because it was not configured');
+  assert.equal(room.night?.status, 'opening');
+  assert.equal(room.night?.transitionAt, 20 + NIGHT_START_BUFFER_MS);
+  assert.equal(room.night?.deadline, null);
+  assert.equal(room.publicEvents.some(event => event.type === 'ROLE_WAKE'), false);
+  assert.equal(advanceClock(room, 20 + NIGHT_START_BUFFER_MS - 1, online, fixedRandom), false);
+  assert.equal(advanceClock(room, 20 + NIGHT_START_BUFFER_MS, online, fixedRandom), true);
+  assert.equal(room.night?.step, 'MAFIA', 'unconfigured Witch is skipped');
   assert.equal(room.night?.status, 'announcing');
-  assert.equal(room.night?.deadline, null, 'the action clock is not running during narration');
-  const wakeEventId = room.night!.wakeEventId;
-  assert.equal(room.publicEvents.some(event => event.type === 'ROLE_WAKE' && event.role === 'WITCH'), false);
-
-  assert.throws(
-    () => applyCommand(room, room.players[1].id, { type: 'NARRATION_COMPLETE', eventId: wakeEventId }, 100, online),
-    /Only the host/,
-  );
-  applyCommand(room, room.hostId, { type: 'NARRATION_COMPLETE', eventId: wakeEventId }, 100, online);
-
+  assert.equal(room.night?.deadline, null);
+  assert.equal(room.night?.transitionAt, 20 + NIGHT_START_BUFFER_MS + ROLE_ANNOUNCEMENT_WINDOW_MS);
+  assert.ok(room.publicEvents.some(event => event.type === 'ROLE_WAKE' && event.role === 'MAFIA'));
+  const actionStart = 20 + NIGHT_START_BUFFER_MS + ROLE_ANNOUNCEMENT_WINDOW_MS;
+  assert.equal(advanceClock(room, actionStart - 1, online, fixedRandom), false);
+  assert.equal(advanceClock(room, actionStart, online, fixedRandom), true);
   assert.equal(room.night?.status, 'active');
-  assert.equal(room.night?.deadline, 30_100, 'the full configured 30-second window starts at narration completion');
+  assert.equal(room.night?.deadline, actionStart + 30_000);
 });
-
-test('an eliminated but configured role is still announced, then uses the inactive-role delay', () => {
+test('an eliminated but configured role is announced, sleeps, then uses the inactive-role delay', () => {
   const { room, online } = makeRoom(7, { ...DEFAULT_SETTINGS, includeWitch: true });
   setRoles(room, ['MAFIA', 'WITCH', 'DETECTIVE', 'DOCTOR', 'VILLAGER', 'VILLAGER', 'VILLAGER']);
   const witch = room.players.find(player => player.role === 'WITCH')!;
   witch.alive = false;
   room.phase = 'discussion';
   room.discussion = { startedAt: 50, warningDeadline: 100_000, warningSent: false, votes: {}, bomberUsed: false };
-
   applyCommand(room, room.hostId, { type: 'PROCEED' }, 500, online, fixedRandom);
-
+  advanceClock(room, 500 + NIGHT_START_BUFFER_MS, online, fixedRandom);
   assert.equal(room.night?.step, 'WITCH');
   assert.equal(room.night?.status, 'announcing');
-  const wake = room.publicEvents.find(event => event.type === 'ROLE_WAKE' && event.role === 'WITCH');
-  assert.ok(wake, 'configured roles remain in the script even after elimination');
-
-  applyCommand(room, room.hostId, { type: 'NARRATION_COMPLETE', eventId: wake.id }, 800, online, fixedRandom);
+  const wakeWindowEnd = room.night!.transitionAt!;
+  advanceClock(room, wakeWindowEnd, online, fixedRandom);
   assert.equal(room.night?.status, 'inactive');
-  assert.equal(room.night?.deadline, null);
-  assert.ok(room.night!.transitionAt! > 800, 'the inactive delay begins after the wake-up prompt finishes');
-  assert.ok(room.night!.transitionAt! <= 800 + 15_000);
+  assert.ok(room.publicEvents.some(event => event.type === 'ROLE_SLEEP' && event.role === 'WITCH'));
+  assert.equal(room.night!.transitionAt! - wakeWindowEnd, 5_000 + Math.floor(0.37 * 10_001));
 });
-
 test('Detective feedback is privately available immediately after target selection, including Witch nullification', () => {
   const { room, online } = makeRoom(5);
   setRoles(room, ['MAFIA', 'DOCTOR', 'DETECTIVE', 'VILLAGER', 'VILLAGER']);
@@ -239,7 +231,7 @@ test('one submitted Mafia vote is enough for a unique leader under the initial n
   assert.equal(room.night?.mafiaTargetId, target.id);
 });
 
-test('Mafia plurality does not auto-finalize at timeout', () => {
+test('Mafia timeout emits its sleep cue and uses the same 3-second transition', () => {
   const { room, online } = makeRoom(6, { ...DEFAULT_SETTINGS, mafiaCount: 2 });
   setRoles(room, ['MAFIA', 'MAFIA', 'DOCTOR', 'DETECTIVE', 'VILLAGER', 'VILLAGER']);
   setNight(room, 'MAFIA', 100, 1_000);
@@ -248,14 +240,14 @@ test('Mafia plurality does not auto-finalize at timeout', () => {
   room.previousTargets.MAFIA = room.players[3].id;
   applyCommand(room, mafia.id, { type: 'MAFIA_VOTE', targetId: target.id }, 200, online);
   assert.equal(advanceClock(room, 1_000, online, fixedRandom), true);
-  assert.equal(room.night?.step, 'DETECTIVE');
-  assert.equal(room.previousTargets.MAFIA, undefined, 'an unfinalized plurality is not a previous-night target');
-  assert.equal(room.night?.mafiaFinalized, false);
-  assert.equal(room.night?.mafiaTargetId, undefined);
+  assert.equal(room.night?.status, 'confirming');
+  assert.equal(room.night?.transitionAt, 1_000 + ACTION_CONFIRMATION_MS);
+  assert.ok(room.publicEvents.some(event => event.type === 'ROLE_SLEEP' && event.role === 'MAFIA'));
   assert.equal(room.previousTargets.MAFIA, undefined);
-  assert.equal(mafia.abilityStatus, 'UNUSED');
+  advanceClock(room, 1_000 + ACTION_CONFIRMATION_MS, online, fixedRandom);
+  assert.equal(room.night?.step, 'DETECTIVE');
+  assert.equal(room.night?.status, 'announcing');
 });
-
 test('night order applies Witch nullification to Mafia, while Detective self-result is Not Mafia', () => {
   const { room, online } = makeRoom(5, { ...DEFAULT_SETTINGS, includeWitch: true });
   setRoles(room, ['MAFIA', 'WITCH', 'DETECTIVE', 'DOCTOR', 'VILLAGER']);
@@ -265,18 +257,18 @@ test('night order applies Witch nullification to Mafia, while Detective self-res
   applyCommand(room, witch.id, { type: 'NIGHT_ACTION', targetId: mafia.id }, 200, online);
   advanceClock(room, 3_200, online, fixedRandom);
   assert.equal(room.night?.step, 'MAFIA');
-  acknowledgeWake(room, online, 3_200);
+  advanceRoleCall(room, online, 3_200);
 
   applyCommand(room, mafia.id, { type: 'MAFIA_VOTE', targetId: villager.id }, 3_300, online);
   applyCommand(room, mafia.id, { type: 'FINALIZE_KILL' }, 3_301, online);
   advanceClock(room, 6_301, online, fixedRandom);
   assert.equal(room.night?.step, 'DETECTIVE');
-  acknowledgeWake(room, online, 6_301);
+  advanceRoleCall(room, online, 6_301);
 
   applyCommand(room, detective.id, { type: 'NIGHT_ACTION', targetId: detective.id }, 6_400, online);
   advanceClock(room, 9_400, online, fixedRandom);
   assert.equal(room.night?.step, 'DOCTOR');
-  acknowledgeWake(room, online, 9_400);
+  advanceRoleCall(room, online, 9_400);
 
   applyCommand(room, doctor.id, { type: 'NIGHT_ACTION', targetId: villager.id }, 9_500, online);
   advanceClock(room, 12_500, online, fixedRandom);
@@ -300,14 +292,14 @@ test('spelling a Villager does not cancel Doctor protection applied to that Vill
 
   applyCommand(room, witch.id, { type: 'NIGHT_ACTION', targetId: victim.id }, 200, online);
   advanceClock(room, 3_200, online, fixedRandom);
-  acknowledgeWake(room, online, 3_200);
+  advanceRoleCall(room, online, 3_200);
   applyCommand(room, mafia.id, { type: 'MAFIA_VOTE', targetId: victim.id }, 3_300, online);
   applyCommand(room, mafia.id, { type: 'FINALIZE_KILL' }, 3_301, online);
   advanceClock(room, 6_301, online, fixedRandom);
-  acknowledgeWake(room, online, 6_301);
+  advanceRoleCall(room, online, 6_301);
   applyCommand(room, detective.id, { type: 'NIGHT_ACTION', targetId: mafia.id }, 6_400, online);
   advanceClock(room, 9_400, online, fixedRandom);
-  acknowledgeWake(room, online, 9_400);
+  advanceRoleCall(room, online, 9_400);
   applyCommand(room, doctor.id, { type: 'NIGHT_ACTION', targetId: victim.id }, 9_500, online);
   advanceClock(room, 12_500, online, fixedRandom);
 
@@ -323,14 +315,14 @@ test('Witch spelling Doctor silently disables protection', () => {
 
   applyCommand(room, witch.id, { type: 'NIGHT_ACTION', targetId: doctor.id }, 200, online);
   advanceClock(room, 3_200, online, fixedRandom);
-  acknowledgeWake(room, online, 3_200);
+  advanceRoleCall(room, online, 3_200);
   applyCommand(room, mafia.id, { type: 'MAFIA_VOTE', targetId: villager.id }, 3_300, online);
   applyCommand(room, mafia.id, { type: 'FINALIZE_KILL' }, 3_301, online);
   advanceClock(room, 6_301, online, fixedRandom);
-  acknowledgeWake(room, online, 6_301);
+  advanceRoleCall(room, online, 6_301);
   applyCommand(room, detective.id, { type: 'NIGHT_ACTION', targetId: mafia.id }, 6_400, online);
   advanceClock(room, 9_400, online, fixedRandom);
-  acknowledgeWake(room, online, 9_400);
+  advanceRoleCall(room, online, 9_400);
   applyCommand(room, doctor.id, { type: 'NIGHT_ACTION', targetId: villager.id }, 9_500, online);
   advanceClock(room, 12_500, online, fixedRandom);
 
@@ -347,6 +339,7 @@ test('a Detective who is spelled receives private nullification feedback even wi
   room.night!.witchTargetId = detective.id;
 
   advanceClock(room, 1_000, online, fixedRandom);
+  advanceClock(room, 1_000 + ACTION_CONFIRMATION_MS, online, fixedRandom);
 
   assert.equal(detective.abilityStatus, 'NULLIFIED');
   assert.equal(detective.investigationResult, 'NULLIFIED');

@@ -4,14 +4,16 @@ import type { PublicEvent } from '../../../../shared/mafia.ts';
 export function narrationText(event: PublicEvent): string | null {
   switch (event.type) {
     case 'GAME_STARTED':
-      return 'The game is beginning. Everyone, close your eyes.';
+      return null;
     case 'NIGHT_STARTED':
-      return event.night === 1 ? 'Night has fallen. Everyone, close your eyes.' : 'Night has fallen. Everyone, go to sleep.';
+      return event.night === 1
+        ? 'The game is beginning. Everyone, close your eyes.'
+        : 'Night has fallen. Everyone, close your eyes.';
     case 'ROLE_WAKE':
-      if (event.role === 'WITCH') return 'Witch, wake up. Choose one player to spell.';
-      if (event.role === 'MAFIA') return 'Mafia, wake up. Discuss your target and finalize the kill before time runs out.';
-      if (event.role === 'DETECTIVE') return 'Detective, wake up. Choose one player to investigate.';
-      return 'Doctor, wake up. Choose one player to protect.';
+      if (event.role === 'WITCH') return 'Witch, wake up. Spell one player.';
+      if (event.role === 'MAFIA') return 'Mafia, wake up. Choose and finalize your target.';
+      if (event.role === 'DETECTIVE') return 'Detective, wake up. Investigate one player.';
+      return 'Doctor, wake up. Protect one player.';
     case 'ROLE_SLEEP':
       return event.role === 'MAFIA' ? 'Mafia, go to sleep.' : event.role[0] + event.role.slice(1).toLowerCase() + ', go to sleep.';
     case 'MORNING':
@@ -25,11 +27,8 @@ export function narrationText(event: PublicEvent): string | null {
     case 'NO_ELIMINATION':
       return 'The group did not reach the required majority. Nobody was eliminated.';
     case 'PLAYER_ELIMINATED':
-      return event.cause === 'VOTE'
-        ? event.playerName + ' has been eliminated by the group.'
-        : null;
+      return event.cause === 'VOTE' ? event.playerName + ' has been eliminated by the group.' : null;
     case 'BOMBER_DETONATED':
-      // The Bomber reveals themselves verbally; the app must not speak this event.
       return null;
     case 'GAME_OVER':
       return event.winner === 'TOWN' ? 'Town has won the game.' : 'Mafia has won the game.';

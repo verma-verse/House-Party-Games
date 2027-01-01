@@ -392,7 +392,8 @@ Use the existing Fishbowl multiplayer implementation as the platform reference, 
 - `src/games/mafia/narration/scripts.ts`: authored public narration phrases kept separate from game logic.
 - `src/games/mafia/narration/controller.ts`: per-device browser SpeechSynthesis playback adapter with cancellation support. Recorded audio and voice/language selection remain future work.
 - `src/games/mafia/client.ts`: uses the existing shared multiplayer client with the `mafia` API namespace. The room page supports auto-reconnect and a manual reconnect action.
-- `tests/mafia-engine.test.ts`: deterministic unit tests for role distribution, Mafia finalization, nullification, parity, target restrictions, Bomber, discussion majority, host continuity and rematches.
+- `tests/mafia-engine.test.ts`: deterministic unit tests for role distribution, fixed server-owned night windows, Mafia finalization/timeouts, nullification, parity, target restrictions, Bomber, discussion majority, host continuity and rematches.
+- `tests/mafia-narration.test.ts`: verifies public narration wording and time-critical priority classification.
 - `tests/mafia.integration.mjs`: WebSocket integration coverage for room creation/join, five clients, ready/start, private role assignments, role leakage and server-timed night announcements.
 - `.github/workflows/ci.yml`: GitHub Actions verification for frontend/Worker typechecks, unit tests and production frontend build.
 
