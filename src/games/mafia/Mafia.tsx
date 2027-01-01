@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import type { Command, GameSettings, PublicEvent, Snapshot } from '../../../shared/mafia.ts';
+import type { Command, GameSettings, Snapshot } from '../../../shared/mafia.ts';
 import { MAX_PLAYERS, MIN_PLAYERS, ROOM_CODE } from '../../../shared/mafia.ts';
 import { PageShell } from '../../components/PageShell';
 import { enterRoom, savedName, savedToken, useRoom } from './client';
@@ -336,7 +336,6 @@ function NightPanel({ state, send, disabled }: { state: Snapshot; send: (command
   const seconds = targetTime === null || targetTime === undefined ? 0 : Math.max(0, Math.ceil((targetTime - (clientNow + serverOffset)) / 1000));
   const currentRole = roleForStep[night.step];
   const isActor = state.isAlive && state.myRole === currentRole;
-  const alive = state.players.filter(player => player.alive);
   const previousTarget = state.settings.restrictConsecutiveTargets ? night.previousTargetId : undefined;
 
   return (
