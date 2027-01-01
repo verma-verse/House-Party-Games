@@ -25,5 +25,17 @@ jobs:
         run: npm run typecheck:worker
       - name: Run unit tests
         run: npm test
+      - name: Run Mafia WebSocket integration test
+        run: |
+          npm run dev:worker -- --local --ip 127.0.0.1 --port 8787 > /tmp/mafia-worker.log 2>&1 &
+          WORKER_PID=$!
+          trap 'kill "$WORKER_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 40); do
+            if curl -sS http://127.0.0.1:8787/health >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          npm run test:integration:mafia
       - name: Build frontend
         run: npm run build
