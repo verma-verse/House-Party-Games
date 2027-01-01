@@ -203,8 +203,8 @@ test('Suicide Bomber reveals only themselves, removes their own vote and the tar
     warningDeadline: 60_100,
     warningSent: false,
     votes: {
-      [room.players[0].id]: room.players[1].id,
-      [room.players[1].id]: room.players[0].id,
+      [room.players[0].id]: room.players[3].id,
+      [room.players[1].id]: room.players[3].id,
       [room.players[2].id]: room.players[3].id,
       [room.players[3].id]: room.players[2].id,
       [room.players[4].id]: room.players[3].id,
@@ -223,7 +223,13 @@ test('Suicide Bomber reveals only themselves, removes their own vote and the tar
   assert.equal(room.discussion?.votes[target.id], undefined);
   assert.equal(room.discussion?.votes[room.players[2].id], bomber.id, 'a living player\'s ballot remains even when it targets the Bomber');
   assert.equal(room.phase, 'discussion');
-  const observerView = project(room, room.players[0].id, online, 501);
+  assert.equal(room.discussion?.votes[room.players[0].id], bomber.id);
+  assert.equal(room.discussion?.votes[room.players[1].id], bomber.id);
+  applyCommand(room, room.hostId, { type: 'PROCEED' }, 600, online, fixedRandom);
+  assert.equal(room.phase, 'night');
+  assert.equal(room.players.slice(0, 3).every(player => player.alive), true, 'ballots for the already-dead Bomber do not eliminate someone else');
+  assert.ok(room.publicEvents.some(event => event.type === 'NO_ELIMINATION'));
+  const observerView = project(room, room.players[0].id, online, 601);
   assert.equal(observerView.players.find(p => p.id === bomber.id)?.role, 'SUICIDE_BOMBER');
   assert.equal(observerView.players.find(p => p.id === target.id)?.role, undefined);
 });
