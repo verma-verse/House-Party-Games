@@ -58,11 +58,7 @@ export function HowToPlayPage() {
   return (
     <PageShell deviceLabel="How to play">
       <div className="mx-auto max-w-4xl">
-        <Link to="/" className="inline-flex items-center gap-2 text-sm font-bold text-moss-muted hover:text-ink">
-          <span aria-hidden="true">←</span> All games
-        </Link>
-
-        <header className={'mt-5 rounded-3xl border p-6 sm:p-9 ' + guide.heroClass}>
+        <header className={'rounded-3xl border p-6 sm:p-9 ' + guide.heroClass}>
           <p className="text-xs font-extrabold uppercase tracking-[0.16em]">How to play</p>
           <h1 className="mt-3 text-4xl font-extrabold tracking-tight sm:text-6xl">{guide.title}</h1>
           <p className="mt-4 max-w-2xl text-sm leading-relaxed sm:text-base">{guide.summary}</p>
