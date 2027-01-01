@@ -125,9 +125,11 @@ test('Mafia plurality does not auto-finalize at timeout', () => {
   setNight(room, 'MAFIA', 100, 1_000);
   const mafia = room.players[0];
   const target = room.players[2];
+  room.previousTargets.MAFIA = room.players[3].id;
   applyCommand(room, mafia.id, { type: 'MAFIA_VOTE', targetId: target.id }, 200, online);
   assert.equal(advanceClock(room, 1_000, online, fixedRandom), true);
   assert.equal(room.night?.step, 'DETECTIVE');
+  assert.equal(room.previousTargets.MAFIA, undefined, 'an unfinalized plurality is not a previous-night target');
   assert.equal(room.night?.mafiaFinalized, false);
   assert.equal(room.night?.mafiaTargetId, undefined);
   assert.equal(room.previousTargets.MAFIA, undefined);
@@ -235,6 +237,7 @@ test('discussion requires strict majority of all living players, not just votes 
   applyCommand(room, room.hostId, { type: 'PROCEED' }, 300, online, fixedRandom);
   assert.equal(target.alive, true, 'Four of eight is not a strict majority');
   assert.equal(room.phase, 'night');
+  assert.ok(room.publicEvents.some(event => event.type === 'NO_ELIMINATION'));
 });
 
 test('host keeps Proceed control after elimination; host handover happens after reconnect grace', () => {
