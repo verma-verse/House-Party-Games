@@ -177,6 +177,15 @@ function stageOrder(): NightStep[] {
 
 function advanceNightStage(room: Room, now: number, random: () => number): void {
   if (!room.night) return;
+  const current = room.night;
+  const targetWasSubmitted = current.step === 'WITCH'
+    ? Boolean(current.witchTargetId)
+    : current.step === 'MAFIA'
+      ? Boolean(current.mafiaFinalized && current.mafiaTargetId)
+      : current.step === 'DETECTIVE'
+        ? Boolean(current.detectiveTargetId)
+        : Boolean(current.doctorTargetId);
+  if (!targetWasSubmitted) delete room.previousTargets[current.step];
   emit(room, { type: 'ROLE_SLEEP', role: room.night.step }, now);
   const order = stageOrder();
   const next = order[order.indexOf(room.night.step) + 1];
