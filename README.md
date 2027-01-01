@@ -12,6 +12,7 @@ A collection of fun, easy-to-play party games for friends, family, and get-toget
 | --- | --- | --- |
 | 🕵️ **Mr. White** | 3–30 | Find the impostors using clues, discussion, and voting. Pass one phone around to reveal secret words. |
 | 🐟 **Fishbowl** | 4–30 | Join a room on your own phone, submit secret cards, and compete in teams through Description, Password, and Charades. |
+| ❓ **Who Am I?** | 2–30 | Choose a category, let your friends secretly suggest words, and ask yes-or-no questions to guess your identity first. |
 
 ## More games coming soon!
 

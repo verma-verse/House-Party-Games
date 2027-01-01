@@ -16,7 +16,8 @@
     "typecheck:worker": "tsc -p worker/tsconfig.json",
     "deploy:worker": "wrangler deploy --config wrangler.api.jsonc",
     "test:integration": "node tests/fishbowl.integration.mjs",
-    "deploy:frontend": "wrangler deploy --config wrangler.jsonc"
+    "deploy:frontend": "wrangler deploy --config wrangler.jsonc",
+    "test:integration:who": "node tests/who-am-i.integration.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

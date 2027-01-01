@@ -90,7 +90,7 @@ function PlayerTable({state}: {state:Snapshot}){
   return <section className={panel + ' overflow-hidden'}>
     <div className="flex items-center justify-between gap-3"><h2 className="text-xl font-extrabold">Players</h2><span className="text-sm text-moss-muted">{state.players.filter(p=>p.rank!==undefined).length}/{state.players.length} guessed</span></div>
     <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b border-line text-xs uppercase text-moss-muted"><th className="px-2 py-2">Rank</th><th className="px-2 py-2">Player</th><th className="px-2 py-2">Secret word</th></tr></thead><tbody>
-      {sorted.map(p=><tr key={p.id} className={'border-b border-line last:border-0 '+(state.turn?.playerId===p.id?'bg-[#f8eddc]':'')}><td className="px-2 py-3 font-extrabold">{p.rank ? '#'+p.rank : '—'}</td><td className="px-2 py-3 font-semibold break-words">{p.name}{p.id===state.self?' (you)':''}{!p.online&&<span className="block text-xs font-normal text-moss-muted">Offline</span>}</td><td className="px-2 py-3 break-words">{p.word??(p.id===state.self && p.category?'Hidden from you':'Not assigned')}</td></tr>)}
+      {sorted.map(p=><tr key={p.id} className={'border-b border-line last:border-0 '+(state.turn?.playerId===p.id?'bg-[#f8eddc]':'')}><td className="px-2 py-3 font-extrabold">{p.rank ? '#'+p.rank : state.phase==='finished'&&state.finishedReason==='completed'?'Lost':state.phase==='finished'?'Unsolved':'—'}</td><td className="px-2 py-3 font-semibold break-words">{p.name}{p.id===state.self?' (you)':''}{!p.online&&<span className="block text-xs font-normal text-moss-muted">Offline</span>}</td><td className="px-2 py-3 break-words">{p.word??(p.id===state.self && p.category?'Hidden from you':'Not assigned')}</td></tr>)}
     </tbody></table></div>
   </section>;
 }
@@ -111,7 +111,7 @@ function Gameplay({state,send,disabled,confirm,clockOffset}: {state:Snapshot;sen
   const actor=state.players.find(p=>p.id===turn.playerId)!;
   const me=actor.id===state.self, host=state.self===state.hostId;
   const [now,setNow]=useState(Date.now);
-  useEffect(()=>{if(turn.stage!=='submitting')return;const timer=window.setInterval(()=>setNow(Date.now()),200);return()=>window.clearInterval(timer);},[turn.stage]);
+  useEffect(()=>{setNow(Date.now());if(turn.stage!=='submitting')return;const timer=window.setInterval(()=>setNow(Date.now()),200);return()=>window.clearInterval(timer);},[turn.stage]);
   const seconds=turn.deadline===null?0:Math.min(state.settings.submissionSeconds,Math.max(0,Math.ceil((turn.deadline-(now+clockOffset))/1000)));
   function next(){ if(host&&!me)confirm({title:'Advance this turn?',description:actor.name+' will keep their word and get another turn later.',confirmLabel:'Next turn',onConfirm:()=>send({type:'next',turnId:turn.id})}); else send({type:'next',turnId:turn.id});}
   return <div className="mx-auto max-w-3xl space-y-4">
@@ -138,6 +138,22 @@ function Gameplay({state,send,disabled,confirm,clockOffset}: {state:Snapshot;sen
   </div>;
 }
 
+function Results({state,send,disabled,confirm}: {state:Snapshot;send:(c:Command)=>void;disabled:boolean;confirm:(c:Confirmation)=>void}){
+  const winner=state.players.find(p=>p.rank===1);
+  const host=state.self===state.hostId;
+  const early=state.finishedReason==='ended';
+  return <div className="mx-auto max-w-3xl space-y-4">
+    <section className="rounded-3xl border border-[#e2c5a1] bg-[#fcf0df] p-6 text-center sm:p-8">
+      <p className="font-bold text-[#80582d]">{early?'Game ended early':'Final results'}</p>
+      <h2 className="my-4 break-words text-4xl font-extrabold tracking-tight">{winner?winner.name+' wins!':'No winner yet'}</h2>
+      <p className="text-moss-muted">{early?'Here are the results so far.':state.players.filter(p=>p.rank!==undefined).length+' players guessed correctly.'}</p>
+      {host?<button className={primary+' mt-6 w-full'} disabled={disabled} onClick={()=>confirm({title:'Play again?',description:'Keep the same room, players and settings. The turn order and words will be chosen again.',confirmLabel:'Play again',onConfirm:()=>send({type:'replay',gameNumber:state.gameNumber})})}>Play again</button>:<p className="mt-6 text-sm text-moss-muted">Waiting for the host to play again.</p>}
+    </section>
+    <PlayerTable state={state}/>
+    <p className="text-center text-sm text-moss-muted">Players who did not reach their first category selection may have no assigned word.</p>
+  </div>;
+}
+
 export function WhoAmIRoomPage() {
   const { code: rawCode = '' } = useParams();
   const code = rawCode.toUpperCase();
@@ -160,10 +176,15 @@ export function WhoAmIRoomPage() {
   if (!token || status === 'invalid') return <PageShell deviceLabel="Multiplayer">{error && <p className="mb-4 text-center text-red-700">{error}</p>}<EntryForm key={code} roomCode={code} /></PageShell>;
   const disabled = pending || status !== 'connected';
 
-  return <PageShell deviceLabel="Multiplayer">
+  function confirmEnd(){
+    if(!state || disabled)return;
+    setConfirmation({title:'End Who Am I?',description:'End the game for everyone and reveal the assigned words and current rankings.',confirmLabel:'End game',onConfirm:()=>send({type:'end',gameNumber:state.gameNumber})});
+  }
+  const endable=state?.phase==='playing' && state.self===state.hostId;
+  return <PageShell deviceLabel="Multiplayer" onEndGame={endable?()=>confirmEnd():undefined}>
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm font-bold text-moss-muted">Who Am I? · {code}</p><h1 className="mt-1 text-4xl font-extrabold tracking-tight">{state?.phase==='playing'?'Playing':state?.phase==='finished'?'Game over':'Lobby'}</h1></div><p role="status" className="text-sm font-semibold text-moss-muted">{status === 'connected' ? 'Connected' : status === 'replaced' ? 'Connected in another tab' : 'Reconnecting…'}</p></div>
     {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-red-800">{error}</p>}
-    {!state ? <div className={panel}><p>{status === 'replaced' ? 'Reload this page to reconnect.' : 'Connecting to room…'}</p><Link className="mt-3 block text-moss underline" to="/who-am-i">Back to Who Am I?</Link></div> : state.phase==='lobby'?<Lobby state={state} send={send} disabled={disabled} confirm={setConfirmation}/>:state.phase==='playing'&&state.turn?<Gameplay state={state} send={send} disabled={disabled} confirm={setConfirmation} clockOffset={clockRef.current}/>:<PlayerTable state={state}/>}
+    {!state ? <div className={panel}><p>{status === 'replaced' ? 'Reload this page to reconnect.' : 'Connecting to room…'}</p><Link className="mt-3 block text-moss underline" to="/who-am-i">Back to Who Am I?</Link></div> : state.phase==='lobby'?<Lobby state={state} send={send} disabled={disabled} confirm={setConfirmation}/>:state.phase==='playing'&&state.turn?<Gameplay state={state} send={send} disabled={disabled} confirm={setConfirmation} clockOffset={clockRef.current}/>:<Results state={state} send={send} disabled={disabled} confirm={setConfirmation}/>}
     {confirmation && <ConfirmDialog confirmation={confirmation} onDismiss={() => setConfirmation(null)} />}
   </PageShell>;
 }

@@ -90,3 +90,37 @@ test('turn order rotates, incorrect guesses preserve words and offline guessers 
   assert.equal(room.turn!.stage,'guessing');
   assert.equal(room.players.find(p=>p.id===second.playerId)?.word,'Virat Kohli');
 });
+
+test('duplicate suggestions cannot assign the same word to two players; no guessing timer',()=>{
+  const {room,online,act}=activeRoom(3);
+  let turn=room.turn!;
+  act(turn.playerId,{type:'category',category:'Animals',turnId:turn.id});
+  for(const p of room.players.filter(p=>p.id!==turn.playerId))act(p.id,{type:'suggest',turnId:turn.id,words:['Tiger','tiger']});
+  assert.equal(room.players.find(p=>p.id===turn.playerId)?.word,'Tiger');
+  assert.equal(advanceClock(room,99999,online),false);
+  act(turn.playerId,{type:'next',turnId:turn.id},99999);
+  turn=room.turn!;
+  act(turn.playerId,{type:'category',category:'Animals',turnId:turn.id},100000);
+  for(const p of room.players.filter(p=>p.id!==turn.playerId))act(p.id,{type:'suggest',turnId:turn.id,words:['  TIGER ']},100001);
+  const second=room.players.find(p=>p.id===turn.playerId)?.word;
+  assert.ok(second);
+  assert.notEqual(second!.toLowerCase(),'tiger');
+});
+test('host may end early and replay with same settings, fresh words and stale commands rejected',()=>{
+  const {room,online,act}=activeRoom(3);
+  const turn=room.turn!;
+  act(turn.playerId,{type:'category',category:'Animals',turnId:turn.id});
+  for(const p of room.players.filter(p=>p.id!==turn.playerId))act(p.id,{type:'suggest',turnId:turn.id,words:['Tiger']});
+  const guest=room.players.find(p=>p.id!==room.hostId)!;
+  assert.throws(()=>act(guest.id,{type:'end',gameNumber:1}),/Only the host/);
+  act(room.hostId,{type:'end',gameNumber:1});
+  assert.equal(room.finishedReason,'ended');
+  assert.equal(project(room,turn.playerId,online,2).players.find(p=>p.id===turn.playerId)?.word,'Tiger');
+  const ids=room.players.map(p=>p.id);
+  act(room.hostId,{type:'replay',gameNumber:1});
+  assert.equal(room.gameNumber,2);
+  assert.deepEqual(room.players.map(p=>p.id),ids);
+  assert.ok(room.players.every(p=>p.word===undefined&&p.rank===undefined));
+  assert.notEqual(room.turn!.id,turn.id);
+  assert.throws(()=>act(room.hostId,{type:'end',gameNumber:1}),/Only the host/);
+});

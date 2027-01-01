@@ -81,7 +81,9 @@ function chooseWord(room: WhoRoom) {
   requireRule(pool.length>0,'No unused words remain in this category.');
   const history=new Set(room.previousWords.map(normalizeWord));
   const fresh=pool.filter(w=>!history.has(normalizeWord(w)));
+  const freshBank=availableWords(player.category!,room.settings.difficulty,used).filter(w=>!history.has(normalizeWord(w)));
   if(fresh.length)pool=fresh;
+  else if(freshBank.length)pool=freshBank;
   player.word=pool[Math.floor(Math.random()*pool.length)];
   room.previousWords=[...room.previousWords.filter(w=>normalizeWord(w)!==normalizeWord(player.word!)),player.word].slice(-1000);
   room.suggestions={};
@@ -151,6 +153,12 @@ export function applyCommand(room: WhoRoom, playerId: string, command: WhoComman
       advanceTurn(room);
       break;
     }
+    case 'end':
+      requireRule(host && room.phase==='playing' && command.gameNumber===room.gameNumber,'Only the host can end this game.');
+      finish(room,'ended'); break;
+    case 'replay':
+      requireRule(host && room.phase==='finished' && command.gameNumber===room.gameNumber,'Only the host can replay this finished game.');
+      startGame(room); break;
     default: throw new Error('That action is not available.');
   }
   room.expiresAt = now+ROOM_TTL;

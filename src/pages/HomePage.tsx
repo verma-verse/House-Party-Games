@@ -42,12 +42,14 @@ export function HomePage() {
             <p className="mb-6 mt-2 text-sm leading-relaxed text-[#31547b]">Describe, guess and act out secret cards with your team.</p>
             <Link to="/fishbowl" className="mt-auto self-start rounded-xl bg-ink px-4 py-3 text-sm font-bold text-white hover:bg-moss">Play Fishbowl</Link>
           </article>
-          {[1].map(index => (
-            <article key={index} className="flex min-h-40 items-center justify-center rounded-3xl border border-dashed border-line bg-white/45 p-6 text-center lg:min-h-64">
-              <p className="text-lg font-bold tracking-tight text-moss-muted">More games coming soon</p>
-            </article>
-          ))}
+          <article className="flex min-h-64 flex-col rounded-3xl border border-[#e2c5a1] bg-[#fcf0df] p-6">
+            <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[#80582d]"><span>Multiplayer</span><span>2–30 players</span></div>
+            <h3 className="mt-6 text-4xl font-extrabold tracking-tight">Who Am I?</h3>
+            <p className="mb-6 mt-2 text-sm leading-relaxed text-[#80582d]">Everyone knows your secret identity except you. Ask yes-or-no questions and guess first!</p>
+            <Link to="/who-am-i" className="mt-auto self-start rounded-xl bg-ink px-4 py-3 text-sm font-bold text-white hover:bg-moss">Play Who Am I?</Link>
+          </article>
         </div>
+        <p className="mt-6 text-center text-sm font-semibold text-moss-muted">More games coming soon!</p>
       </section>
     </PageShell>
   );
