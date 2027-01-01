@@ -101,6 +101,11 @@ export function MafiaRoomPage() {
 
 function ConnectedRoom({ code, token }: { code: string; token: string }) {
   const { state, status, error, send, pending } = useRoom(code, token);
+  const navigate = useNavigate();
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    if (leaving && status === 'invalid') void navigate('/mafia', { replace: true });
+  }, [leaving, status, navigate]);
   if (!state) {
     return <div className={panel + ' mx-auto max-w-xl'}>
       <p className="font-bold">{status === 'invalid' ? 'This room session is no longer valid.' : 'Connecting to the room…'}</p>
@@ -115,9 +120,22 @@ function ConnectedRoom({ code, token }: { code: string; token: string }) {
         <Link to="/mafia" className="text-sm font-bold text-moss-muted">← Mafia</Link>
         <h1 className="mt-1 text-4xl font-extrabold tracking-tight">Room {state.code}</h1>
       </div>
-      <span className={'rounded-full px-3 py-1 text-xs font-bold ' + (status === 'connected' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800')}>
-        {status === 'connected' ? 'Connected' : 'Reconnecting…'}
-      </span>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className={'rounded-full px-3 py-1 text-xs font-bold ' + (status === 'connected' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800')}>
+          {status === 'connected' ? 'Connected' : 'Reconnecting…'}
+        </span>
+        {(state.phase === 'lobby' || state.phase === 'game_over') && <button
+          type="button"
+          className={secondary}
+          disabled={pending || status !== 'connected' || leaving}
+          onClick={() => {
+            if (window.confirm('Leave this room? You can rejoin with the room code or invite link.')) {
+              setLeaving(true);
+              send({ type: 'LEAVE' });
+            }
+          }}
+        >Leave room</button>}
+      </div>
     </header>
 
     <NarrationControl state={state} />
