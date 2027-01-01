@@ -58,7 +58,7 @@ Remote play is a future possibility and must not complicate the first version un
 There is no human God. The backend controls game truth, role assignments, legal actions, timers, eliminations and victory checks.
 
 The room creator is a normal player, not a privileged moderator. The host has only the agreed room/round controls:
-- Propose game settings and timers before the game.
+- Configure game settings and timers before the game, using choices agreed by the group offline.
 - Start the game after the required approvals.
 - Press Proceed to next round to close discussion and resolve the votes.
 
@@ -159,7 +159,7 @@ Open implementation detail: whether an individual Mafia member can change their 
 ### Doctor
 
 - Town character.
-- Selects one player to protect from Mafia's kill.
+- Selects one living player to protect from Mafia's kill; the Doctor may select themselves.
 - If active protection targets Mafia's chosen target, that player survives.
 - If Witch targets the Doctor, the protection fails silently; do not tell the Doctor their ability was nullified.
 - If Witch targets the protected player, that does not nullify the Doctor; protection still works.
@@ -286,7 +286,7 @@ Players may choose not to vote. No voting deadline exists.
 
 Detonation can happen any time while discussion is still open, including after votes have been cast. Remove votes submitted by the Suicide Bomber and the Bomber's target. Preserve votes from all other living players. The host later closes discussion as usual.
 
-## 8. Timer settings and approval
+## 8. Timer configuration
 
 At the start of the game, the host enters the settings agreed by the group offline. The application does not run a timer-approval vote.
 
