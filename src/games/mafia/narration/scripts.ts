@@ -7,7 +7,7 @@ export function narrationText(event: PublicEvent): string | null {
       return null;
     case 'NIGHT_STARTED':
       return event.night === 1
-        ? 'The game is beginning. Everyone, close your eyes.'
+        ? 'Game begins. Everyone, close your eyes.'
         : 'Night has fallen. Everyone, close your eyes.';
     case 'ROLE_WAKE':
       if (event.role === 'WITCH') return 'Witch, wake up. Spell one player.';

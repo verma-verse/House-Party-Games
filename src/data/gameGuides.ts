@@ -302,7 +302,7 @@ export const GAME_GUIDES: Record<string, GameGuide> = {
     title: "Mafia",
     category: "Social deduction",
     players: "5–30 players",
-    devices: "One phone per player; host phone narrates",
+    devices: "One phone per player; each device controls announcements",
     summary: "Secret teams, night-time abilities and daytime voting. Work out who belongs to the Mafia before they gain control.",
     objective: "Town wins by eliminating every Mafia member. Mafia wins when the living Mafia members equal or outnumber all living non-Mafia players.",
     playPath: "/mafia",
@@ -312,8 +312,10 @@ export const GAME_GUIDES: Record<string, GameGuide> = {
         title: "How a game is hosted",
         intro: "The app takes the place of a human moderator. The room host is still an ordinary player: creating the room does not reveal secret roles or give the host access to private actions.",
         bullets: [
-          "Everyone plays on their own phone. Players are expected to be in the same physical location for the first version.",
-          "Only the host's device plays public narration. Other phones show synchronized game updates but stay silent.",
+          "Everyone plays on their own phone and may be together in person or connected remotely. Announcements play locally on each device when enabled.",
+          "At game start, the host's device has announcements enabled by default; every other player starts muted. Each player can change their own sound preference during the game.",
+          "Enabling sound does not replay old announcements. Time-critical night calls interrupt lower-priority speech on that device.",
+          "In the same physical room, use judgment about how many devices have sound enabled to avoid duplicate audio and echo.",
           "Private information—including the Detective's investigation result—is shown only on the relevant player's device and is never spoken aloud."
         ]
       },
@@ -365,10 +367,11 @@ export const GAME_GUIDES: Record<string, GameGuide> = {
           "Doctor wakes and chooses one living player to protect."
         ],
         bullets: [
-          "The host narrates each role's wake-up instruction. The role's action timer starts only after that narration has finished.",
-          "A living role holder gets the full configured night action window. A valid Witch, Detective or Doctor action is followed by a 3-second confirmation interval.",
-          "Mafia uses the full action window to discuss, vote and manually finalize the kill.",
-          "A configured role is still called even if all of its holders have been eliminated. After its wake-up narration, it uses a random 5–15 second inactive transition.",
+          "Every night starts with a 3-second eyes-closed buffer, then each configured role gets a fixed 3-second wake-up announcement window.",
+          "The role action timer starts when that server-controlled window ends, whether or not any device has finished speaking. Audio never controls game progression.",
+          "After a successful Witch, Detective or Doctor action, the character is told to go to sleep during the existing 3-second confirmation interval. The same sleep/transition interval follows an action timeout.",
+          "Mafia uses the full action window to discuss, vote and manually finalize the kill. After Finalize Kill—or a timeout—the Mafia sleep call plays during the 3-second transition.",
+          "A configured role is still called even if all of its holders have been eliminated. After its 3-second wake-up window, the sleep call plays during the existing random 5–15 second inactive-role delay.",
           "A role that was never included is skipped completely—there is no wake-up call or inactive-role delay.",
           "Suicide Bomber does not take part in the night sequence."
         ]
@@ -403,7 +406,7 @@ export const GAME_GUIDES: Record<string, GameGuide> = {
         steps: [
           "After the Doctor's turn, the app resolves the night and announces morning. The public announcement does not reveal private roles or the Detective's result.",
           "Living players discuss what happened and vote on a player they suspect is Mafia. Discussion and voting happen at the same time.",
-          "The discussion timer is only a warning. When it expires, the host's device announces that discussion time is over; voting remains open.",
+          "The discussion timer is only a warning. When it expires, devices with announcements enabled say that discussion time is over; voting remains open.",
           "The host chooses Proceed to next round to close discussion and resolve votes. The host remains a player and does not see secret roles."
         ],
         bullets: [

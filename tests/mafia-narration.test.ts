@@ -7,7 +7,7 @@ const event = (value: Omit<PublicEvent, 'id' | 'at'>): PublicEvent => ({ ...valu
 
 test('night one combines game start and close-eyes narration into a single announcement', () => {
   assert.equal(narrationText(event({ type: 'GAME_STARTED' })), null);
-  assert.equal(narrationText(event({ type: 'NIGHT_STARTED', night: 1 })), 'The game is beginning. Everyone, close your eyes.');
+  assert.equal(narrationText(event({ type: 'NIGHT_STARTED', night: 1 })), 'Game begins. Everyone, close your eyes.');
 });
 test('later nights announce close-eyes separately from the first role call', () => {
   assert.equal(narrationText(event({ type: 'NIGHT_STARTED', night: 2 })), 'Night has fallen. Everyone, close your eyes.');
