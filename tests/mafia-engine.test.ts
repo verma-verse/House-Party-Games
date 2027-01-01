@@ -28,6 +28,13 @@ function makeRoom(count = 5, settings: GameSettings = { ...DEFAULT_SETTINGS }) {
 function setRoles(room: Room, roleByIndex: Array<NonNullable<Room['players'][number]['role']>>) {
   room.players.forEach((player, index) => {
     player.role = roleByIndex[index] ?? 'VILLAGER';
+    player.faction = player.role === 'MAFIA'
+      ? 'MAFIA'
+      : player.role === 'WITCH' || player.role === 'SUICIDE_BOMBER'
+        ? 'INDEPENDENT'
+        : 'TOWN';
+    player.winContribution = player.role === 'MAFIA' ? 'MAFIA' : 'NON_MAFIA';
+    player.abilityStatus = player.role === 'VILLAGER' ? 'INACTIVE' : 'AVAILABLE';
     player.alive = true;
     player.publiclyRevealed = false;
     delete player.investigationResult;
