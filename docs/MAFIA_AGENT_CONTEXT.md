@@ -339,7 +339,7 @@ The consecutive-night target restriction is another configurable pre-game settin
 - Every connected player device can play public announcements locally when that device's sound preference is enabled.
 - At game start the host is enabled by default and all other players are muted by default. Preferences are per-device, not room settings, and can be changed at any time during the game.
 - A player who enables sound hears future announcements only; old events are not replayed.
-- The MVP is for players physically together.
+- Players may be together in person or connected remotely. Announcements play locally on each opted-in device; the app does not stream synthesized audio into Zoom/Meet. Remote players may use headphones to avoid echo.
 - No public narration may reveal role identity, private actions or Detective results, except that the Suicide Bomber voluntarily reveals their own role when announcing a detonation.
 - At game end, reveal every player's role. Other eliminated players' roles remain hidden until the game ends.
 - The Detective's nullification/investigation feedback is private UI, not spoken. A valid Detective selection is evaluated immediately and appears only in that Detective's own snapshot.
