@@ -34,10 +34,6 @@ For this calculation, every living non-Mafia character counts on the non-Mafia s
 
 The calculation is based on living players. A Mafia member remains part of the Mafia count even when their night ability has been nullified.
 
-### Informal allegiance
-
-Witch and Suicide Bomber may privately or verbally feel that they support either Town or Mafia. The application does not ask them to declare this, store it, or use it in the formal victory calculation. Their personal interpretation of whether they have won is not tracked by the game.
-
 ## 3. Characters
 
 Witch and Suicide Bomber are optional characters. Each is limited to one player in a game. Their inclusion depends on the agreed role distribution for the player count; the exact distribution table is **to be finalized**.
@@ -102,7 +98,7 @@ The spell has an effect only when its target has a night ability:
 
 **Important distinction:** Witch nullifies the target character's power, not the effects of powers used on the target. For example, if Witch spells an ordinary Villager whom the Doctor protects, the Doctor still saves that Villager.
 
-Witch is not counted as Mafia, even if she privately feels aligned with Mafia. Her informal allegiance is not recorded by the application. For parity, she is counted among living non-Mafia players.
+Witch is not counted as Mafia. For parity, she is counted among living non-Mafia players (the Villager side of the calculation).
 
 ### Suicide Bomber
 
@@ -130,7 +126,7 @@ After detonation:
 - Votes from all other living players are retained.
 - The host can later proceed to resolve voting as usual.
 
-The ability can be used only once. Suicide Bomber's informal allegiance is not recorded, and the character is counted among living non-Mafia players for parity.
+The ability can be used only once. For parity, Suicide Bomber is counted among living non-Mafia players (the Villager side of the calculation).
 
 ## 4. Game setup and timer approval
 
