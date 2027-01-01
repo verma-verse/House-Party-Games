@@ -299,10 +299,10 @@ function SettingsEditor({ state, send, disabled }: { state: Snapshot; send: (com
         </label>
       </div>
       <label className="block text-sm font-bold">Night action duration (seconds)
-        <input className={field + ' mt-2'} type="number" min={10} max={45} value={settings.nightActionSeconds} disabled={!state.isHost || disabled} onChange={event => update({ nightActionSeconds: Number(event.target.value) })} />
+        <input className={field + ' mt-2'} type="number" min={10} max={45} step="any" value={settings.nightActionSeconds} disabled={!state.isHost || disabled} onChange={event => update({ nightActionSeconds: Number(event.target.value) })} />
       </label>
       <label className="block text-sm font-bold">Discussion warning (minutes)
-        <input className={field + ' mt-2'} type="number" min={1} max={5} value={settings.discussionMinutes} disabled={!state.isHost || disabled} onChange={event => update({ discussionMinutes: Number(event.target.value) })} />
+        <input className={field + ' mt-2'} type="number" min={1} max={5} step="any" value={settings.discussionMinutes} disabled={!state.isHost || disabled} onChange={event => update({ discussionMinutes: Number(event.target.value) })} />
       </label>
       <label className="flex items-start gap-3 text-sm">
         <input className="mt-1" type="checkbox" checked={settings.restrictConsecutiveTargets} disabled={!state.isHost || disabled} onChange={event => update({ restrictConsecutiveTargets: event.target.checked })} />
