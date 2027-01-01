@@ -1,6 +1,6 @@
 # Mafia
 
-> **Status: In design.** This document records the agreed rules for the planned Mafia game in House Party Games. Items marked **To be finalized** are intentionally not presented as settled rules.
+> **Status: MVP implementation in progress.** This document records the player-facing rules for Mafia in House Party Games. A few product details are still open and are listed at the end.
 
 ## 1. Overview
 
@@ -51,14 +51,23 @@ The host chooses these settings before starting the game.
 **Team:** Mafia  
 **Night ability:** Participate in the Mafia team's target selection.
 
-All living Mafia members vote for the player they want to eliminate. The target with the highest number of Mafia votes is selected if there is a unique highest-voted target. This is a plurality decision: the target does not need more than half of all Mafia votes.
+Mafia receives the configured Night action duration to discuss, vote and finalize one target. Each living Mafia member votes on their own phone. The team sees a private live tally while the timer is running.
 
 - Mafia members may vote for any living player, including themselves or another Mafia member.
-- Missing Mafia votes are ignored; only votes submitted before the action window closes are counted.
-- If two or more targets tie for the highest number of Mafia votes, Mafia makes no kill that night. No unique target is recorded for the consecutive-night target restriction.
-- A future Boss Mafia character may provide a tie-breaker, but that character is not part of the current rules.
-- If Witch casts her spell on any Mafia member that night, the entire Mafia team's kill ability is nullified. The team may have submitted its target, but the kill does not happen.
+- Mafia members may change their vote until a kill is finalized.
+- A **Finalize Kill** button becomes available when one target has a unique highest number of votes. This is a plurality decision; an absolute majority is not required.
+- Any living Mafia member may press Finalize Kill. The first valid click locks the decision for the whole team.
+- There is no minimum quorum in the initial rule: even one submitted vote can create a unique highest vote and enable Finalize Kill.
+- A tie for the highest vote keeps the button disabled. If the timer expires while the top vote is tied, no kill happens.
+- A unique leader is not automatically selected at timeout. A Mafia member must press Finalize Kill before the hard deadline. If nobody finalizes in time, no kill happens.
+- After finalization, the game waits 3 seconds, announces that Mafia should go to sleep, and wakes the Detective.
+- Missing votes are ignored.
+- A finalized unique target is recorded for the consecutive-night target restriction, even if Witch later nullifies the kill. A tie, no votes or a unique leader that was never finalized does not record a target.
+- If Witch casts her spell on any Mafia member that night, the entire Mafia team's kill ability is nullified. The team still follows the normal voting/finalization flow and is not told the spell occurred.
 - Mafia members still count as Mafia for victory calculations when their ability is nullified.
+- A future Boss Mafia character may provide a tie-breaker, but that character is not part of the current rules.
+
+**Important design note:** because there is no quorum, a single submitted ballot can be finalized if it is the only vote. This is the initial interpretation of “Finalize Kill is enabled when there is a most vote” and may be revisited after playtesting.
 
 ### Villager
 
@@ -144,7 +153,9 @@ Players join a room from their own devices. The room creator is the host, but re
 
 Before the game starts, the host configures the game. The group discusses the role distribution, timer values and optional consecutive-night target restriction offline; the host enters the group's agreed choices in the application. The application does not run a separate timer-approval vote.
 
-The game can start when all players in the room are ready. Once started, the role distribution and timer settings are locked for that game.
+Players mark themselves ready in the lobby. The game can start when every connected player is ready and there are 5–30 players in the room. A disconnected player remains an absentee and does not have to be ready for the connected group to start. The host may remove an absent player during setup.
+
+Any change to game settings clears everyone's ready status, so all connected players must mark ready again. Once started, the role distribution and timer settings are locked for that game.
 
 The host enters these timer settings at game setup:
 
@@ -157,7 +168,7 @@ The host may enter any value within the allowed range; there are no preset incre
 
 If an active character does not submit an action before their hard night deadline, that ability does not take effect that night.
 
-When a single-action character submits a valid action early, the engine waits 3 seconds, tells that character to go to sleep, and proceeds to the next character. For Mafia, the action stage ends after all living Mafia members have submitted their votes; the engine then waits 3 seconds, tells Mafia to go to sleep, and proceeds. If the Mafia deadline expires before everyone votes, only the submitted votes are used.
+When Witch, Detective or Doctor submits a valid action, the game waits 3 seconds, tells that character to go to sleep, and proceeds to the next character. Mafia uses the full configured action window for discussion, voting and manual finalization; it does not end early just because everyone has voted. After Finalize Kill is pressed, the game waits 3 seconds, tells Mafia to go to sleep, and proceeds. If the timer expires without finalization, there is no Mafia kill.
 
 If a role is absent from the game or all holders of that role are eliminated, the God still calls that role. The game uses a short, randomized transition delay of 5–15 seconds rather than the full action window. No action is accepted during this delay.
 
@@ -299,7 +310,7 @@ If the host disconnects:
 4. If the previous host reconnects after handover, they remain an ordinary player until a later game.
 5. The new host's device becomes the narration device and must have audio enabled.
 
-If no player is connected, the game waits for a player to reconnect before host-controlled progression can continue.
+If nobody is connected, the room expires after its idle lifetime rather than remaining active indefinitely. A disconnected player can reconnect using their existing room session; they remain an absentee and are not automatically eliminated. If they miss an action deadline, that action is unused. The exact room idle lifetime is an operational setting and may change with deployment.
 
 ### Rematches and room lifecycle
 
@@ -315,14 +326,13 @@ A finished game can be replayed in the same room:
 
 The narration system will use phrases and/or recordings prepared in advance and converted to voice for playback during the game. Only the host device plays public narration. Exact phrase catalogue, recording format, voice, language and browser audio-permission handling remain product-design work.
 
-### Remaining details to finalize before implementation
+### Remaining product details
 
-- Exact narration scripts, voice/language choices, recording format and browser audio-permission handling.
-- Whether Mafia members can change their submitted target vote during the Mafia action window.
-- Detailed behaviour when the host's 30-second reconnection window expires and nobody else is connected.
-- Room expiry, cleanup and capacity policy across rematches.
-- Exact readiness behaviour when a player disconnects during setup, and whether the host can remove an absent player before starting.
-- Whether the host can adjust role/timer settings after the group has marked ready but before starting (recommended: changing settings clears readiness).
-- Whether the Detective self-investigation action should be discouraged visually (the result is Not Mafia).
+- Exact narration wording, voice/language, recorded-audio format and browser audio-permission recovery.
+- Whether the UI should visually discourage Detective self-investigation (the allowed result is Not Mafia).
+- Visibility of town discussion ballots before the host closes the round. The initial interface keeps ballots private and shows each player only their own current vote.
+- Exact room idle lifetime and cleanup policy for the deployed service.
+- Whether to retain the no-quorum Mafia rule after playtesting.
+
 
 Future character ideas, including Boss Mafia and its tie-breaking ability, are out of scope for the initial rules and should be added without changing the core role model.
