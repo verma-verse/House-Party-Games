@@ -27,8 +27,8 @@ export interface Player {
 export type Phase = 'handoff' | 'revealed' | 'speaking' | 'discussion' | 'guess' | 'finished';
 export type WinningSide = 'civilians' | 'undercover' | 'white' | 'opposition';
 export interface Result {
-  side: WinningSide;
-  reason: 'eliminations' | 'parity' | 'correct-guess';
+  side: WinningSide | 'none';
+  reason: 'eliminations' | 'parity' | 'correct-guess' | 'abandoned';
   guesserId?: string;
 }
 

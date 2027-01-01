@@ -71,7 +71,7 @@ export function rememberSetup(profile: Profile, setup: GameSetup): Profile {
 
 const PHASES: readonly Phase[] = ['handoff', 'revealed', 'speaking', 'discussion', 'guess', 'finished'];
 const ROLES: readonly Role[] = ['civilian', 'undercover', 'white'];
-const SIDES: readonly WinningSide[] = ['civilians', 'undercover', 'white', 'opposition'];
+const SIDES: readonly (WinningSide | 'none')[] = ['civilians', 'undercover', 'white', 'opposition', 'none'];
 
 export function loadGame(store: Store | null): GameSession | null {
   const value = read(store, GAME_KEY);
@@ -101,8 +101,9 @@ export function loadGame(store: Store | null): GameSession | null {
   if (value.phase === 'speaking' && ((value.speakerIndex as number) >= value.speakingOrder.length
     || value.speakingOrder.length === 0)) return null;
   if (value.phase === 'guess' && !players.some(player => player.id === value.guesserId && player.role === 'white' && player.eliminated)) return null;
-  if (value.phase === 'finished' && (!object(value.result) || !SIDES.includes(value.result.side as WinningSide)
-    || !['parity', 'eliminations', 'correct-guess'].includes(String(value.result.reason)))) return null;
+  if (value.phase === 'finished' && (!object(value.result) || !SIDES.includes(value.result.side as WinningSide | 'none')
+    || !['parity', 'eliminations', 'correct-guess', 'abandoned'].includes(String(value.result.reason))
+    || (value.result.side === 'none') !== (value.result.reason === 'abandoned'))) return null;
   if (value.phase !== 'finished' && value.result !== null) return null;
 
   return value as unknown as GameSession;

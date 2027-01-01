@@ -157,3 +157,9 @@ export function judgeGuess(session: GameSession, correct: boolean): GameSession 
   };
   return finishOrDiscuss(session);
 }
+
+/** Explicit early termination is never a win for any faction. */
+export function endGame(session: GameSession): GameSession {
+  if (session.phase === 'finished') return session;
+  return { ...session, phase: 'finished', guesserId: null, result: { side: 'none', reason: 'abandoned' } };
+}

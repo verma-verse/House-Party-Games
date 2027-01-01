@@ -40,6 +40,9 @@ export function SetupScreen({ profile, onStart, onBack }: {
 
   function resize(count: number) {
     setPlayerCount(count);
+    // Keep both controlled select values within the new player-count range.
+    setUndercoverCount(previous => Math.min(previous, count));
+    setWhiteCount(previous => Math.min(previous, count));
     setNames(previous => {
       const next = [...previous];
       const used = new Set(next.map(name => name.trim().toLowerCase()));
@@ -96,13 +99,13 @@ export function SetupScreen({ profile, onStart, onBack }: {
             <label className="rounded-2xl bg-[#f6e0c6] p-3 sm:p-4">
               <span className="text-xs font-semibold text-moss">Undercover</span>
               <select aria-label="Undercover count" value={undercoverCount} onChange={event => setUndercoverCount(Number(event.target.value))} className="mt-2 w-full rounded-lg border border-[#e4caaa] bg-white/70 px-2 py-2 text-lg font-bold">
-                {countOptions(MAX_PLAYERS)}
+                {countOptions(playerCount)}
               </select>
             </label>
             <label className="rounded-2xl border border-line bg-paper p-3 sm:p-4">
               <span className="text-xs font-semibold text-moss">Mr. White</span>
               <select aria-label="Mr. White count" value={whiteCount} onChange={event => setWhiteCount(Number(event.target.value))} className="mt-2 w-full rounded-lg border border-line bg-white px-2 py-2 text-lg font-bold">
-                {countOptions(MAX_PLAYERS)}
+                {countOptions(playerCount)}
               </select>
             </label>
           </div>

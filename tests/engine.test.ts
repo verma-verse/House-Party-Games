@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { choosePair, createGame, eliminate, evaluateWinner, hideAndPass, judgeGuess, nextRound, nextSpeaker, revealWord, speakingOrder, validateSetup, wordFor } from '../src/games/mr-white/engine.ts';
+import { choosePair, createGame, eliminate, endGame, evaluateWinner, hideAndPass, judgeGuess, nextRound, nextSpeaker, revealWord, speakingOrder, validateSetup, wordFor } from '../src/games/mr-white/engine.ts';
 import { WORD_PAIRS, availablePairs, categoriesFor } from '../src/games/mr-white/words.ts';
 import type { Difficulty, GameSession, GameSetup, Player } from '../src/games/mr-white/types.ts';
 
@@ -166,4 +166,25 @@ test('parity ends the game, surviving opposing factions win together or separate
   assert.equal(evaluateWinner(players)?.side, 'undercover');
   assert.equal(evaluateWinner(players.map(player => player.role === 'white' ? { ...player, eliminated: false } : player.role === 'undercover' ? { ...player, eliminated: true } : player))?.side, 'white');
   assert.equal(evaluateWinner(players.map(player => ({ ...player, eliminated: player.role !== 'civilian' })))?.side, 'civilians');
+});
+
+test('a game can be ended in any active phase without declaring a winner', () => {
+  const handoff = create();
+  const revealed = revealWord(handoff);
+  let speaking = handoff;
+  for (let i = 0; i < speaking.players.length; i++) speaking = hideAndPass(revealWord(speaking), random);
+  const discussion = toDiscussion();
+  const guess = eliminate(discussion, role(discussion, 'white').id);
+  for (const game of [handoff, revealed, speaking, discussion, guess]) {
+    const ended = endGame(game);
+    assert.equal(ended.phase, 'finished');
+    assert.deepEqual(ended.result, { side: 'none', reason: 'abandoned' });
+    assert.equal(ended.guesserId, null);
+    assert.deepEqual(ended.players, game.players);
+    assert.equal(endGame(ended), ended);
+    assert.equal(revealWord(ended), ended);
+    assert.equal(judgeGuess(ended, true), ended);
+  }
+  const won = judgeGuess(guess, true);
+  assert.equal(endGame(won), won);
 });

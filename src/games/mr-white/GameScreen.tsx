@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import type { GameSession, Player, WinningSide } from './types';
+import type { GameSession, WinningSide } from './types';
 import { wordFor } from './engine';
 
 const button = 'w-full rounded-2xl bg-moss px-5 py-4 text-center font-bold text-white transition-colors hover:bg-ink';
@@ -94,7 +93,6 @@ function Speaking({ game, onNextSpeaker }: Pick<Props, 'game' | 'onNextSpeaker'>
 }
 
 function Discussion({ game, onEliminate, onNextRound }: Pick<Props, 'game' | 'onEliminate' | 'onNextRound'>) {
-  const [pending, setPending] = useState<Player | null>(null);
   const living = game.players.filter(player => !player.eliminated);
   const eliminated = game.players.filter(player => player.eliminated);
   return (
@@ -110,7 +108,7 @@ function Discussion({ game, onEliminate, onNextRound }: Pick<Props, 'game' | 'on
           {living.map(player => (
             <li key={player.id} className="flex items-center gap-3 py-3">
               <span className="min-w-0 flex-1 break-words font-semibold">{player.name}</span>
-              <button type="button" onClick={() => setPending(player)} aria-label={'Eliminate ' + player.name} className="rounded-xl border border-[#e4caaa] bg-[#fbeddc] px-3 py-2 text-sm font-semibold text-[#7f3a28] hover:bg-[#f6e0c6]">Eliminate</button>
+              <button type="button" onClick={() => onEliminate(player.id)} aria-label={'Eliminate ' + player.name} className="rounded-xl border border-[#e4caaa] bg-[#fbeddc] px-3 py-2 text-sm font-semibold text-[#7f3a28] hover:bg-[#f6e0c6]">Eliminate</button>
             </li>
           ))}
         </ul>
@@ -123,17 +121,7 @@ function Discussion({ game, onEliminate, onNextRound }: Pick<Props, 'game' | 'on
           </div>
         )}
       </div>
-      {pending && (
-        <section aria-labelledby="confirm-elimination" className="mt-4 rounded-2xl border border-[#e4caaa] bg-[#fbeddc] p-5">
-          <h2 id="confirm-elimination" className="break-words font-bold">Eliminate {pending.name}?</h2>
-          <p className="mt-1 text-sm text-moss-muted">Confirm the result of the group's vote.</p>
-          <div className="mt-4 flex gap-2">
-            <button type="button" className="flex-1 rounded-xl bg-[#8b3d29] px-4 py-3 text-sm font-bold text-white" onClick={() => { onEliminate(pending.id); setPending(null); }}>Confirm elimination</button>
-            <button type="button" className="rounded-xl border border-line bg-white px-4 py-3 text-sm font-bold" onClick={() => setPending(null)}>Cancel</button>
-          </div>
-        </section>
-      )}
-      <button className={`mt-5 ${button}`} onClick={onNextRound} disabled={Boolean(pending)}>Start round {game.round + 1}</button>
+      <button className={`mt-5 ${button}`} onClick={onNextRound}>Start round {game.round + 1}</button>
     </section>
   );
 }
@@ -158,8 +146,8 @@ const labels = {
   civilian: 'Civilian', undercover: 'Undercover', white: 'Mr. White',
 } as const;
 
-const winLabels: Record<WinningSide, string> = {
-  civilians: 'Civilians win!', undercover: 'Undercover wins!', white: 'Mr. White wins!', opposition: 'Opposition wins!',
+const winLabels: Record<WinningSide | 'none', string> = {
+  civilians: 'Civilians win!', undercover: 'Undercover wins!', white: 'Mr. White wins!', opposition: 'Opposition wins!', none: 'Game ended early',
 };
 
 function Results({ game, onPlayAgain, onHome }: Pick<Props, 'game' | 'onPlayAgain' | 'onHome'>) {
@@ -172,7 +160,8 @@ function Results({ game, onPlayAgain, onHome }: Pick<Props, 'game' | 'onPlayAgai
         <p className="text-sm font-semibold text-moss">Game over</p>
         <h1 className="mt-3 text-4xl font-extrabold tracking-tight">{winLabels[result.side]}</h1>
         <p className="mt-3 text-sm leading-relaxed text-moss">
-          {result.reason === 'correct-guess' ? `${guesser?.name ?? 'Mr. White'} guessed the Civilian word.` :
+          {result.reason === 'abandoned' ? 'The group ended the game. No winner was declared.' :
+            result.reason === 'correct-guess' ? `${guesser?.name ?? 'Mr. White'} guessed the Civilian word.` :
             result.reason === 'eliminations' ? 'All opposing roles have been eliminated.' :
             'The remaining opposing players reached parity with the Civilians.'}
         </p>

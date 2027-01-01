@@ -24,7 +24,7 @@ npm run preview
 4. The group discusses and votes physically. Confirm any number of eliminations or choose to start the next speaking round. Ordinary eliminated roles are secret until game over.
 5. An eliminated Mr. White reveals their role and gets one spoken guess at the Civilian word. If the group judges it correct, Mr. White wins immediately; otherwise continue normally.
 6. Civilians win once all opponents are eliminated. If surviving opponents reach parity with Civilians, the surviving opposing faction wins (both factions if both survive). A White's elimination guess is resolved first.
-7. Results reveal everyone's role and assigned word. Play Again retains players and setup, but randomizes roles and chooses another eligible word pair where possible.
+7. Results reveal everyone's role and assigned word. Play Again retains players and setup, but randomizes roles and chooses another eligible word pair where possible. End game is available throughout gameplay; after confirmation, the game ends early without a winner and reveals all roles and words.
 
 The original word-pair bank is in `src/games/mr-white/words.ts`: English, Easy/Medium/Hard, with selectable categories and session-scoped non-repetition until the eligible pool is exhausted. A curated bank works offline and makes related words predictable; external word APIs are unnecessary.
 

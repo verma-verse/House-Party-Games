@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { choosePair, createGame, hideAndPass, revealWord } from '../src/games/mr-white/engine.ts';
+import { choosePair, createGame, endGame, hideAndPass, revealWord } from '../src/games/mr-white/engine.ts';
 import type { GameSetup } from '../src/games/mr-white/types.ts';
 import { GAME_KEY, PROFILE_KEY, loadGame, loadProfile, rememberSetup, saveGame, saveProfile, loadWordHistory, saveWordHistory, uniqueNames } from '../src/lib/storage.ts';
 
@@ -61,4 +61,11 @@ test('word history persists in the current browser session', () => {
   assert.deepEqual(loadWordHistory(store), []);
   assert.equal(saveWordHistory(store, ['pair-a', 'pair-b', 'pair-a']), true);
   assert.deepEqual(loadWordHistory(store), ['pair-a', 'pair-b']);
+});
+
+test('an ended-early game restores as finished with no winner', () => {
+  const storage = mockStorage();
+  const game = endGame(createGame(setup, choosePair(setup, []).pair));
+  assert.equal(saveGame(storage, game), true);
+  assert.deepEqual(loadGame(storage), game);
 });
