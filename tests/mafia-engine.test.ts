@@ -5,6 +5,7 @@ import { DEFAULT_SETTINGS, MIN_PLAYERS } from '../shared/mafia.ts';
 import {
   advanceClock,
   applyCommand,
+  claimHostIfMissing,
   createRoom,
   handleDisconnect,
   handleReconnect,
@@ -258,6 +259,25 @@ test('host keeps Proceed control after elimination; host handover happens after 
   assert.equal(room.hostId, room.players[1].id);
   handleReconnect(room, hostId);
   assert.equal(room.hostId, room.players[1].id, 'A former host cannot reclaim host after handover');
+});
+
+test('host leaving between games transfers to earliest connected player or first reconnecting player', () => {
+  const { room, online } = makeRoom(5);
+  const oldHost = room.hostId;
+  online.delete(oldHost);
+  applyCommand(room, oldHost, { type: 'LEAVE' }, 100, online);
+  assert.equal(room.players.some(player => player.id === oldHost), false);
+  assert.equal(room.hostId, room.players[1].id);
+
+  const second = makeRoom(5);
+  const formerHost = second.room.hostId;
+  for (const player of second.room.players) second.online.delete(player.id);
+  applyCommand(second.room, formerHost, { type: 'LEAVE' }, 100, second.online);
+  assert.equal(second.room.hostId, '');
+  const reconnecting = second.room.players[0];
+  second.online.add(reconnecting.id);
+  assert.equal(claimHostIfMissing(second.room, second.online, 200), true);
+  assert.equal(second.room.hostId, reconnecting.id);
 });
 
 test('absent players do not block a ready connected group from starting', () => {
