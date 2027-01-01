@@ -88,24 +88,28 @@ test('Mafia finalization requires a unique plurality, not an absolute majority',
   const targetB = room.players[4];
 
   applyCommand(room, mafiaA.id, { type: 'MAFIA_VOTE', targetId: targetA.id }, 200, online);
-  applyCommand(room, mafiaB.id, { type: 'MAFIA_VOTE', targetId: targetB.id }, 201, online);
-  assert.equal(project(room, mafiaA.id, online, 202).night?.canFinalizeKill, false);
+  applyCommand(room, mafiaA.id, { type: 'MAFIA_VOTE', targetId: targetB.id }, 201, online);
+  applyCommand(room, mafiaA.id, { type: 'MAFIA_VOTE', targetId: targetA.id }, 202, online);
+  applyCommand(room, mafiaB.id, { type: 'MAFIA_VOTE', targetId: targetB.id }, 203, online);
+  assert.ok(project(room, mafiaA.id, online, 204).night?.mafiaTally, 'Mafia sees the aggregate team tally');
+  assert.equal(project(room, room.players[5].id, online, 204).night?.mafiaTally, undefined, 'Town never sees the Mafia tally');
+  assert.equal(project(room, mafiaA.id, online, 204).night?.canFinalizeKill, false);
   assert.throws(() => applyCommand(room, mafiaA.id, { type: 'FINALIZE_KILL' }, 203, online), /unique highest vote/);
 
-  applyCommand(room, mafiaC.id, { type: 'MAFIA_VOTE', targetId: targetA.id }, 204, online);
-  const privateView = project(room, mafiaA.id, online, 205);
+  applyCommand(room, mafiaC.id, { type: 'MAFIA_VOTE', targetId: targetA.id }, 205, online);
+  const privateView = project(room, mafiaA.id, online, 206);
   assert.equal(privateView.night?.canFinalizeKill, true);
   assert.deepEqual(privateView.night?.mafiaTally, [
     { targetId: targetA.id, count: 2 },
     { targetId: targetB.id, count: 1 },
   ]);
 
-  applyCommand(room, mafiaB.id, { type: 'FINALIZE_KILL' }, 206, online);
+  applyCommand(room, mafiaB.id, { type: 'FINALIZE_KILL' }, 207, online);
   assert.equal(room.night?.mafiaTargetId, targetA.id);
   assert.equal(room.night?.mafiaFinalized, true);
   assert.equal(room.night?.status, 'confirming');
   assert.equal(room.previousTargets.MAFIA, targetA.id);
-  assert.throws(() => applyCommand(room, mafiaA.id, { type: 'MAFIA_VOTE', targetId: targetB.id }, 207, online), /not open|finalized/i);
+  assert.throws(() => applyCommand(room, mafiaA.id, { type: 'MAFIA_VOTE', targetId: targetB.id }, 208, online), /not open|finalized/i);
 });
 
 test('one submitted Mafia vote is enough for a unique leader under the initial no-quorum rule', () => {
