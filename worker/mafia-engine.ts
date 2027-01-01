@@ -462,17 +462,17 @@ export function applyCommand(
       requireRule(room.players.some(member => member.id === command.playerId), 'Player not found.');
       room.players = room.players.filter(member => member.id !== command.playerId);
       break;
-    case 'LEAVE':
+    case 'LEAVE': {
       requireRule(room.phase === 'lobby' || room.phase === 'game_over', 'During a live game, disconnect to remain an absentee and reconnect later.');
+      const wasHost = room.hostId === playerId;
       room.players = room.players.filter(member => member.id !== playerId);
-      if (room.hostId === playerId) {
+      if (wasHost) {
         const successor = room.players.filter(member => online.has(member.id)).sort((a, b) => a.joinedAt - b.joinedAt)[0];
-        if (successor) {
-          room.hostId = successor.id;
-          emit(room, { type: 'HOST_CHANGED', hostId: successor.id, hostName: successor.name }, now);
-        }
+        room.hostId = successor?.id ?? '';
+        if (successor) emit(room, { type: 'HOST_CHANGED', hostId: successor.id, hostName: successor.name }, now);
       }
       break;
+    }
     default: {
       const exhaustive: never = command;
       throw new Error('Unsupported command: ' + String(exhaustive));
@@ -489,6 +489,17 @@ export function handleDisconnect(room: Room, playerId: string, now: number): voi
 
 export function handleReconnect(room: Room, playerId: string): void {
   if (room.hostId === playerId) delete room.hostTransferDeadline;
+}
+
+export function claimHostIfMissing(room: Room, online: Set<string>, now: number): boolean {
+  if (room.players.some(player => player.id === room.hostId)) return false;
+  const nextHost = room.players
+    .filter(player => online.has(player.id))
+    .sort((a, b) => a.joinedAt - b.joinedAt)[0];
+  if (!nextHost) return false;
+  room.hostId = nextHost.id;
+  emit(room, { type: 'HOST_CHANGED', hostId: nextHost.id, hostName: nextHost.name }, now);
+  return true;
 }
 
 export function advanceClock(
