@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS, MODES, ROOM_TTL } from '../shared/fishbowl.ts';
-import type { Command, Player, Room, Settings, Snapshot } from '../shared/fishbowl.ts';
+import type { Command, Player, Room, Settings, Snapshot, Team } from '../shared/fishbowl.ts';
 
 export function requireRule(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -29,6 +29,29 @@ export function joinRoom(room: Room, name: unknown, now: number): Player {
   room.expiresAt = now + ROOM_TTL;
   return player;
 }
+
+export function shuffled<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+export function assignTeams(room: Room): void {
+  const players = shuffled(room.players);
+  // The larger team is random for odd player counts.
+  const blueCount = Math.floor(players.length / 2) + (players.length % 2 && Math.random() < 0.5 ? 1 : 0);
+  players.forEach((player, index) => { player.team = index < blueCount ? 'blue' : 'green'; });
+}
+function otherTeam(team: Team): Team { return team === 'blue' ? 'green' : 'blue'; }
+function teamSize(room: Room, team: Team): number { return room.players.filter(p => p.team === team).length; }
+function validateCards(value: unknown, count: number): string[] {
+  requireRule(Array.isArray(value) && value.length === count, 'Submit exactly ' + count + ' cards.');
+  requireRule(value.every(text => typeof text === 'string' && text.trim().length > 0 && text.trim().length <= 100), 'Each card must contain 1–100 characters.');
+  return value.map(text => text.trim());
+}
+
 export function applyCommand(room: Room, playerId: string, command: Command, now: number, _online: Set<string>): void {
   const player = room.players.find(p => p.id === playerId);
   requireRule(player, 'You are no longer in this room.');
@@ -43,6 +66,40 @@ export function applyCommand(room: Room, playerId: string, command: Command, now
       requireRule(command.playerId !== room.hostId && room.players.some(p => p.id === command.playerId), 'Cannot remove that player.');
       room.players = room.players.filter(p => p.id !== command.playerId);
       break;
+    case 'start':
+      requireRule(playerId === room.hostId && room.phase === 'lobby', 'Only the host can start card submissions.');
+      requireRule(room.players.length >= MIN_PLAYERS, 'At least four players are required.');
+      room.phase = 'submission';
+      break;
+    case 'submit':
+      requireRule(room.phase === 'submission' && player.cards === undefined, 'Cards cannot be edited after submission.');
+      player.cards = validateCards(command.cards, room.settings.cardsPerPlayer);
+      if (room.players.every(p => p.cards !== undefined)) {
+        assignTeams(room);
+        room.deck = shuffled(room.players.flatMap(p => p.cards!.map((text, index) => ({ id: p.id + ':' + index, text }))));
+        room.phase = 'teams';
+      }
+      break;
+    case 'shuffle':
+      requireRule(playerId === room.hostId && room.phase === 'teams', 'Only the host can shuffle teams.');
+      assignTeams(room);
+      break;
+    case 'move': {
+      requireRule(playerId === room.hostId && room.phase === 'teams', 'Only the host can balance teams.');
+      const target = room.players.find(p => p.id === command.playerId);
+      requireRule(target?.team, 'Player not found.');
+      requireRule(teamSize(room, target.team) - teamSize(room, otherTeam(target.team)) === 1, 'Move a player from the larger team or swap two players.');
+      target.team = otherTeam(target.team);
+      break;
+    }
+    case 'swap': {
+      requireRule(playerId === room.hostId && room.phase === 'teams', 'Only the host can swap players.');
+      const first = room.players.find(p => p.id === command.first);
+      const second = room.players.find(p => p.id === command.second);
+      requireRule(first?.team && second?.team && first.team !== second.team, 'Select one player from each team.');
+      [first.team, second.team] = [second.team, first.team];
+      break;
+    }
     default: throw new Error('That action is not available.');
   }
   room.expiresAt = now + ROOM_TTL;
