@@ -135,6 +135,10 @@ function NarrationControl({ state }: { state: Snapshot }) {
   const maxEventId = state.publicEvents.reduce((max, event) => Math.max(max, event.id), 0);
 
   useEffect(() => {
+    lastEventId.current = 0;
+  }, [state.gameId]);
+
+  useEffect(() => {
     if (!state.isHost) {
       setEnabled(false);
       stopNarration();
