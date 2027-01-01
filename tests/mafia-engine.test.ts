@@ -243,8 +243,9 @@ test('Mafia timeout emits its sleep cue and uses the same 3-second transition', 
   assert.equal(room.night?.status, 'confirming');
   assert.equal(room.night?.transitionAt, 1_000 + ACTION_CONFIRMATION_MS);
   assert.ok(room.publicEvents.some(event => event.type === 'ROLE_SLEEP' && event.role === 'MAFIA'));
-  assert.equal(room.previousTargets.MAFIA, undefined);
+  assert.equal(room.previousTargets.MAFIA, target.id, 'the target is retained until the sleep transition completes');
   advanceClock(room, 1_000 + ACTION_CONFIRMATION_MS, online, fixedRandom);
+  assert.equal(room.previousTargets.MAFIA, undefined, 'an unfinalized plurality is not retained as a previous-night target');
   assert.equal(room.night?.step, 'DETECTIVE');
   assert.equal(room.night?.status, 'announcing');
 });

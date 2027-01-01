@@ -1,5 +1,5 @@
 import type { PublicEvent } from '../../../../shared/mafia.ts';
-import { narrationText } from './scripts';
+import { narrationText } from './scripts.ts';
 
 export function isTimeCriticalPublicEvent(event: PublicEvent): boolean {
   return event.type === 'NIGHT_STARTED' || event.type === 'ROLE_WAKE' || event.type === 'ROLE_SLEEP';
