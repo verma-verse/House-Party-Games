@@ -89,7 +89,7 @@ export function createRoom(code: string, name: unknown, now: number): Room {
 }
 
 export function joinRoom(room: Room, name: unknown, now: number): Player {
-  requireRule(room.phase === 'lobby', 'The game has already started. Join between games or reconnect to an existing session.');
+  requireRule(room.phase === 'lobby' || room.phase === 'game_over', 'The game has already started. Join between games or reconnect to an existing session.');
   requireRule(room.players.length < MAX_PLAYERS, 'This room is full.');
   const player = makePlayer(name, now);
   requireRule(!room.players.some(p => p.name.toLowerCase() === player.name.toLowerCase()), 'That name is already in use.');
