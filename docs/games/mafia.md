@@ -81,7 +81,7 @@ If Witch has nullified the Detective that night, the Detective is privately told
 **Team:** Town  
 **Night ability:** Choose one player to protect from the Mafia kill.
 
-If the Doctor's protection is active and the protected player is selected by Mafia, that player survives the night.
+If the Doctor's protection is active and the protected player is selected by Mafia, that player survives the night. The Doctor may protect themselves.
 
 If Witch casts her spell on the Doctor, the Doctor's protection does not work that night. The Doctor's action simply fails; the application does not tell the Doctor that Witch nullified the ability.
 
@@ -138,7 +138,7 @@ After detonation:
 
 The ability can be used only once. Suicide Bomber must select another living player. For parity, Suicide Bomber is counted among living non-Mafia players (the Villager side of the calculation).
 
-## 4. Game setup and timer approval
+## 4. Game setup and configuration
 
 Players join a room from their own devices. The room creator is the host, but remains an ordinary player for character and victory purposes.
 
