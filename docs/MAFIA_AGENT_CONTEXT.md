@@ -454,10 +454,16 @@ Verification status:
   - `npm test` — 55 passed, 0 failed.
   - `npm run test:integration:mafia` — passed against a local Wrangler Worker using five WebSocket clients; verifies room creation/join, lobby readiness, start, role distribution and role privacy.
   - `npm run build` — passed.
-- Still needed: manual multi-device playtesting and a deployment/staging smoke test. The current integration test covers only the initial lobby/start path, not every night/discussion/Bomber/host-handover scenario.
+- Follow-up validation for the Mafia night-flow changes passed on commit `9d6620d407f36a628f657b8da3d442e64d379a1c` (GitHub Actions run [#53130860712](https://github.com/verma-verse/House-Party-Games/actions/runs/53130860712)):
+  - `npm run typecheck` — passed.
+  - `npm run typecheck:worker` — passed.
+  - `npm test` — 58 passed, 0 failed.
+  - `npm run test:integration:mafia` — passed against a local Wrangler Worker using five WebSocket clients; now also verifies the host's event-ID-based wake-up narration acknowledgement starts the role timer.
+  - `npm run build` — passed.
+- Still needed: manual multi-device playtesting and a deployment/staging smoke test. The integration test does not cover every night/discussion/Bomber/host-handover scenario or real browser speech playback across devices.
 - CI's `npm ci` reported 3 high-severity dependency audit findings, and the Node runtime emitted a `url.parse()` deprecation warning from the toolchain. Review both separately; do not run `npm audit fix --force` without checking the upgrade impact.
 
-These results verify the current build and initial room workflow. They do not prove production deployment, cross-device audio behavior or a complete real-world game.
+The CI runs verify the current build and the covered local room workflows. They do not prove production deployment, cross-device audio behavior or a complete real-world game.
 
 ### Deployment constraints
 
