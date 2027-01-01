@@ -116,8 +116,8 @@ export interface Room {
   /** Previous selected target for Witch, Mafia team, Detective and Doctor. */
   previousTargets: Partial<Record<NightStep, string>>;
   hostTransferDeadline?: number;
-  /** Prevent a timed-out former host from reclaiming an empty host slot on late reconnect. */
-  hostExclusionId?: string;
+  /** Former hosts stay ordinary players for the rest of this game, including after late reconnect. */
+  formerHostIds: string[];
   publicEvents: PublicEvent[];
   nextEventId: number;
 }
