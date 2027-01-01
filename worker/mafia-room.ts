@@ -132,7 +132,7 @@ export class MafiaRoom extends DurableObject<Env> {
 
       try {
         if (typeof message !== 'string' || message.length > 16_384) throw new Error('Invalid message.');
-        const data = JSON.parse(message) as { type?: string; token?: string } & Partial<Command>;
+        const data = JSON.parse(message) as { type?: string; token?: string };
         let playerId = (socket.deserializeAttachment() as Attachment | null)?.playerId;
 
         if (!playerId) {
