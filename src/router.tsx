@@ -3,6 +3,7 @@ import { MrWhiteLayout } from './games/mr-white/MrWhiteLayout';
 import { MrWhitePlayRoute, MrWhiteResultsRoute, MrWhiteSetupRoute } from './games/mr-white/routes';
 import { FishbowlHome, FishbowlRoomPage } from './games/fishbowl/Fishbowl';
 import { WhoAmIHome, WhoAmIRoomPage } from './games/who-am-i/WhoAmI';
+import { MafiaHome, MafiaRoomPage } from './games/mafia/Mafia';
 import { HomePage } from './pages/HomePage';
 
 export const router = createBrowserRouter([
@@ -20,5 +21,7 @@ export const router = createBrowserRouter([
   { path: '/fishbowl/room/:code', element: <FishbowlRoomPage /> },
   { path: '/who-am-i', element: <WhoAmIHome /> },
   { path: '/who-am-i/room/:code', element: <WhoAmIRoomPage /> },
+  { path: '/mafia', element: <MafiaHome /> },
+  { path: '/mafia/room/:code', element: <MafiaRoomPage /> },
   { path: '*', element: <Navigate to="/" replace /> },
 ]);
