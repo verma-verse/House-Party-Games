@@ -17,7 +17,7 @@ A collection of fun, easy-to-play party games for friends, family, and get-toget
 
 ## Feedback
 
-The homepage has a feedback form and a GitHub support link. See [feedback setup](docs/feedback.md) for Cloudflare email configuration.
+Use **Give feedback** on the homepage to open an email to the maintainers in your email client. If you enjoy the games, you can also star the project on GitHub.
 
 ## More games coming soon!
 
