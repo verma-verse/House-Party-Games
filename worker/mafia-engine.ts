@@ -57,8 +57,8 @@ export function validateSettings(value: unknown, playerCount: number): GameSetti
   requireRule(Number.isInteger(settings.mafiaCount) && settings.mafiaCount >= 1, 'There must be at least one Mafia member.');
   requireRule(typeof settings.includeWitch === 'boolean', 'Choose whether to include the Witch.');
   requireRule(typeof settings.includeSuicideBomber === 'boolean', 'Choose whether to include the Suicide Bomber.');
-  requireRule(Number.isInteger(settings.nightActionSeconds) && settings.nightActionSeconds >= 10 && settings.nightActionSeconds <= 45, 'Night action duration must be between 10 and 45 seconds.');
-  requireRule(Number.isInteger(settings.discussionMinutes) && settings.discussionMinutes >= 1 && settings.discussionMinutes <= 5, 'Discussion duration must be between 1 and 5 minutes.');
+  requireRule(Number.isFinite(settings.nightActionSeconds) && settings.nightActionSeconds >= 10 && settings.nightActionSeconds <= 45, 'Night action duration must be between 10 and 45 seconds.');
+  requireRule(Number.isFinite(settings.discussionMinutes) && settings.discussionMinutes >= 1 && settings.discussionMinutes <= 5, 'Discussion duration must be between 1 and 5 minutes.');
   requireRule(typeof settings.restrictConsecutiveTargets === 'boolean', 'Choose whether to restrict consecutive targets.');
   requireRule(playerCount >= MIN_PLAYERS && playerCount <= MAX_PLAYERS, 'Mafia supports 5–30 players.');
   requireRule(!settings.includeWitch || playerCount >= 7, 'The Witch can be included only with at least 7 players.');
