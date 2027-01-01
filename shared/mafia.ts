@@ -85,6 +85,7 @@ export type PublicEvent =
   | { id: number; at: number; type: 'MORNING'; eliminatedPlayerName?: string }
   | { id: number; at: number; type: 'DISCUSSION_STARTED' }
   | { id: number; at: number; type: 'DISCUSSION_WARNING' }
+  | { id: number; at: number; type: 'NO_ELIMINATION' }
   | { id: number; at: number; type: 'PLAYER_ELIMINATED'; playerId: string; playerName: string; cause: 'NIGHT' | 'VOTE' }
   | { id: number; at: number; type: 'BOMBER_DETONATED'; bomberName: string; targetName: string }
   | { id: number; at: number; type: 'GAME_OVER'; winner: Winner }
