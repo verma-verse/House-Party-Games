@@ -108,8 +108,9 @@ function ConnectedRoom({ code, token }: { code: string; token: string }) {
   }, [leaving, status, navigate]);
   if (!state) {
     return <div className={panel + ' mx-auto max-w-xl'}>
-      <p className="font-bold">{status === 'invalid' ? 'This room session is no longer valid.' : 'Connecting to the room…'}</p>
+      <p className="font-bold">{status === 'invalid' ? 'This room session is no longer valid.' : status === 'disconnected' || status === 'replaced' ? 'You are disconnected from the room.' : 'Connecting to the room…'}</p>
       {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
+      {(status === 'disconnected' || status === 'replaced') && <button className={primary + ' mt-4 w-full'} onClick={() => window.location.reload()}>Reconnect now</button>}
       <Link className="mt-4 inline-block text-sm font-bold text-moss" to="/mafia">Back to Mafia</Link>
     </div>;
   }
@@ -122,8 +123,9 @@ function ConnectedRoom({ code, token }: { code: string; token: string }) {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <span className={'rounded-full px-3 py-1 text-xs font-bold ' + (status === 'connected' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800')}>
-          {status === 'connected' ? 'Connected' : 'Reconnecting…'}
+          {status === 'connected' ? 'Connected' : status === 'replaced' ? 'Session replaced' : 'Reconnecting…'}
         </span>
+        {status !== 'connected' && <button type="button" className={secondary} onClick={() => window.location.reload()}>Reconnect now</button>}
         {(state.phase === 'lobby' || state.phase === 'game_over') && <button
           type="button"
           className={secondary}
@@ -288,11 +290,11 @@ function SettingsEditor({ state, send, disabled }: { state: Snapshot; send: (com
       </label>
       <div className="space-y-3">
         <label className="flex items-start gap-3 text-sm">
-          <input className="mt-1" type="checkbox" checked={settings.includeWitch} disabled={!state.isHost || disabled || state.players.length < 7} onChange={event => update({ includeWitch: event.target.checked })} />
+          <input className="mt-1" type="checkbox" checked={settings.includeWitch} disabled={!state.isHost || disabled || (state.players.length < 7 && !settings.includeWitch)} onChange={event => update({ includeWitch: event.target.checked })} />
           <span><strong>Include Witch</strong><span className="block text-xs text-moss-muted">Available from 7 players. Can nullify one role's power each night.</span></span>
         </label>
         <label className="flex items-start gap-3 text-sm">
-          <input className="mt-1" type="checkbox" checked={settings.includeSuicideBomber} disabled={!state.isHost || disabled || state.players.length < 8} onChange={event => update({ includeSuicideBomber: event.target.checked })} />
+          <input className="mt-1" type="checkbox" checked={settings.includeSuicideBomber} disabled={!state.isHost || disabled || (state.players.length < 8 && !settings.includeSuicideBomber)} onChange={event => update({ includeSuicideBomber: event.target.checked })} />
           <span><strong>Include Suicide Bomber</strong><span className="block text-xs text-moss-muted">Available from 8 players. Can detonate once during discussion.</span></span>
         </label>
       </div>
