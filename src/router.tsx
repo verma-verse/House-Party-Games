@@ -5,9 +5,11 @@ import { FishbowlHome, FishbowlRoomPage } from './games/fishbowl/Fishbowl';
 import { WhoAmIHome, WhoAmIRoomPage } from './games/who-am-i/WhoAmI';
 import { MafiaHome, MafiaRoomPage } from './games/mafia/Mafia';
 import { HomePage } from './pages/HomePage';
+import { HowToPlayPage } from './pages/HowToPlayPage';
 
 export const router = createBrowserRouter([
   { path: '/', element: <HomePage /> },
+  { path: '/how-to-play/:gameId', element: <HowToPlayPage /> },
   {
     path: '/mr-white',
     element: <MrWhiteLayout />,
