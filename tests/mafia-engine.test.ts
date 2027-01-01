@@ -90,16 +90,16 @@ test('start assigns exactly the configured roles and leaves at least one Village
 
 test('Witch and Bomber remain Independent while counting as non-Mafia for parity', () => {
   const settings = { ...DEFAULT_SETTINGS, mafiaCount: 1, includeWitch: true, includeSuicideBomber: true };
-  const first = makeRoom(7, settings);
-  setRoles(first.room, ['MAFIA', 'DOCTOR', 'DETECTIVE', 'WITCH', 'SUICIDE_BOMBER', 'VILLAGER', 'VILLAGER']);
+  const first = makeRoom(8, settings);
+  setRoles(first.room, ['MAFIA', 'DOCTOR', 'DETECTIVE', 'WITCH', 'SUICIDE_BOMBER', 'VILLAGER', 'VILLAGER', 'VILLAGER']);
   first.room.players.forEach((player, index) => { player.alive = index === 0 || index === 3 || index === 4; });
   first.room.phase = 'discussion';
   first.room.discussion = { startedAt: 50, warningDeadline: 100_000, warningSent: false, votes: {}, bomberUsed: false };
   applyCommand(first.room, first.room.hostId, { type: 'PROCEED' }, 100, first.online, fixedRandom);
   assert.equal(first.room.phase, 'night', 'one Mafia versus a living Witch and Bomber is not parity');
 
-  const second = makeRoom(7, settings);
-  setRoles(second.room, ['MAFIA', 'DOCTOR', 'DETECTIVE', 'WITCH', 'SUICIDE_BOMBER', 'VILLAGER', 'VILLAGER']);
+  const second = makeRoom(8, settings);
+  setRoles(second.room, ['MAFIA', 'DOCTOR', 'DETECTIVE', 'WITCH', 'SUICIDE_BOMBER', 'VILLAGER', 'VILLAGER', 'VILLAGER']);
   second.room.players.forEach((player, index) => { player.alive = index === 0 || index === 3; });
   second.room.phase = 'discussion';
   second.room.discussion = { startedAt: 50, warningDeadline: 100_000, warningSent: false, votes: {}, bomberUsed: false };
