@@ -361,6 +361,25 @@ test('host leaving between games transfers to earliest connected player or first
   assert.equal(second.room.hostId, reconnecting.id);
 });
 
+test('players can join between games and rematch resets roles, settings and former-host exclusions', () => {
+  const { room, online } = makeRoom(5);
+  setRoles(room, ['MAFIA', 'DOCTOR', 'DETECTIVE', 'VILLAGER', 'VILLAGER']);
+  room.phase = 'game_over';
+  room.winner = 'TOWN';
+  room.formerHostIds = [room.players[1].id];
+
+  const newcomer = joinRoom(room, 'New Player', 50);
+  assert.equal(newcomer.role, null);
+  assert.equal(newcomer.faction, null);
+  assert.equal(room.players.length, 6);
+
+  applyCommand(room, room.hostId, { type: 'REMATCH' }, 100, online);
+  assert.equal(room.phase, 'lobby');
+  assert.equal(room.formerHostIds.length, 0);
+  assert.ok(room.players.every(player => player.role === null && player.faction === null && !player.ready));
+  assert.deepEqual(room.settings, DEFAULT_SETTINGS);
+});
+
 test('absent players do not block a ready connected group from starting', () => {
   const { room, online } = makeRoom(5);
   online.delete(room.players[4].id);
