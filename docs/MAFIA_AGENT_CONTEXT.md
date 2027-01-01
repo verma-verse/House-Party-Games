@@ -107,18 +107,37 @@ Check victory whenever the living-player set changes:
 
 ## 4. Agreed character rules
 
-Witch and Suicide Bomber are optional. Each has a maximum count of one per game. Their use depends on player count; the exact player-count role-distribution table is not decided.
+### Player count and configurable role distribution (agreed)
+
+- Total players: minimum 5, maximum 30.
+- Exactly 1 Doctor and exactly 1 Detective in every game.
+- At least 1 Mafia member.
+- At least 1 ordinary Villager must remain after role assignment.
+- Witch: optional, maximum 1, available only with at least 7 total players.
+- Suicide Bomber: optional, maximum 1, available only with at least 8 total players.
+- Host configures the Mafia count and chooses whether to include Witch and Suicide Bomber.
+- Remaining player slots are automatically assigned to ordinary Villagers.
+- Validate Mafia count so at least one Villager remains: Mafia count must be at least 1 and no greater than total players minus Doctor, Detective, any selected Witch and Bomber, and one Villager.
+
+The role configuration is entered by the host before the game. There is no role-approval vote in the application; the group agrees offline and the host enters the agreed settings.
 
 ### Mafia
 
 - All living Mafia members vote during the Mafia night turn.
 - Select the target with the highest number of Mafia votes if there is a unique highest-voted target. This is plurality, not an absolute-majority requirement.
-- A tie for the highest number of votes means no Mafia kill that night.
+- Mafia may vote for any living player, including themselves or another Mafia member. Self-targeting and teammate-targeting are allowed.
+- A unique highest-voted target is selected even if that target has not received more than half of the Mafia votes.
+- Missing Mafia votes are ignored; only votes submitted before the Mafia action stage closes are counted.
+- If two or more targets tie for the highest number of submitted Mafia votes, Mafia makes no kill that night.
+- If there is no submitted Mafia vote, there is no target and no kill.
+- If all living Mafia members submit before the hard deadline, the Mafia stage completes early, waits 3 seconds, then narrates "Mafia, go to sleep" and advances.
+- If the Mafia action deadline expires before all living Mafia members submit, use the submitted votes only and resolve plurality from those votes.
+- A unique Mafia target is recorded for the optional consecutive-night target restriction even when Witch nullifies the Mafia kill. If there is a top-vote tie or no submitted votes, no unique target is recorded.
 - Boss Mafia and its tie-breaking power are future scope.
 - If Witch spells any Mafia member, the entire Mafia team's kill ability is nullified for that night.
 - Mafia members still count as Mafia for victory calculations when nullified.
 
-Open implementation detail: how missing Mafia votes at the action deadline affect plurality, and whether a unique top target in a nullified night is stored as the Mafia team's previous target. The intended consecutive-target rule says a submitted target counts even when the ability fails; apply that consistently once the Mafia ballot semantics are finalized.
+Open implementation detail: whether an individual Mafia member can change their submitted target vote during the Mafia action window.
 
 ### Villager
 
@@ -134,7 +153,8 @@ Open implementation detail: how missing Mafia votes at the action deadline affec
 - If Witch has nullified the Detective, show a private nullification message instead of the investigation result.
 - Never speak the result aloud.
 
-Open rule: exact successful investigation result format is undecided (e.g. Mafia/not Mafia vs role information).
+- A successful investigation returns only one of two values: Mafia or Not Mafia.
+- Detective may investigate themselves; the result is Not Mafia if the Detective is not Mafia.
 
 ### Doctor
 
@@ -156,7 +176,7 @@ Open rule: exact successful investigation result format is undecided (e.g. Mafia
   - Spell Detective: suppress investigation; tell Detective privately that their powers were nullified.
   - Spell Doctor: suppress protection; fail silently.
   - Spell Villager or Suicide Bomber: no effect.
-  - Spell Witch: no effect is currently defined; self-targeting rules need confirmation.
+  - Spell Witch: Witch cannot target herself, so this target is invalid.
 - The spell disables the target's ability, not the effect of other abilities used on that target. Example: spell an ordinary player protected by Doctor; the save still works.
 - Witch's informal allegiance is not recorded. Witch is counted as non-Mafia for parity and has no separate formal win.
 
@@ -167,13 +187,14 @@ Open rule: exact successful investigation result format is undecided (e.g. Mafia
 - Never wakes at night and has no night action.
 - Once per game, during the discussion phase, can choose any other living player.
 - The application immediately eliminates the Suicide Bomber and selected target and updates every player's screen.
-- Suicide Bomber announces verbally to the in-person group. The application must not make a spoken detonation announcement.
+- Suicide Bomber announces verbally to the in-person group and thereby reveals their own role. The selected target's role remains hidden. The application must not make a spoken detonation announcement.
 - Check victory immediately after detonation. If the game continues:
   - Discussion remains open with its existing warning timer.
   - Remove the two eliminated players' votes.
   - Retain votes from all other living players.
   - Host still decides when to close discussion and resolve votes.
 - Informal allegiance is not stored; count the character as non-Mafia for parity.
+- The Bomber may target any other living player, regardless of character.
 
 ## 5. Agreed night sequence and action timing
 
@@ -200,8 +221,10 @@ The Night action duration is configured once in the game settings but applied se
 - A living eligible role holder gets the configured action window.
 - No valid submitted action before the deadline means that ability does not take effect that night.
 - When an action is submitted early, wait a brief confirmation interval, then narrate that the role should go to sleep and advance to the next role.
-- Exact confirmation-interval duration is still undecided.
-- Mafia is one collective stage in the role sequence, during which living Mafia members submit their votes.
+- The confirmation interval is 3 seconds for a valid early action submission.
+- For Mafia, once every living Mafia member has submitted a vote, wait 3 seconds, narrate that Mafia should go to sleep, and advance to Detective.
+- If the Mafia hard deadline expires before every living Mafia member has voted, resolve the plurality using submitted votes only.
+- For Witch, Detective and Doctor, a valid submitted action causes a 3-second confirmation interval before the go-to-sleep narration and next role.
 
 ### Absent or eliminated role
 
@@ -229,7 +252,7 @@ This is a configurable rule chosen and approved before the game begins.
 - Preferred UX: grey out the previous target in the selection UI and explain that the player selected them on the previous night. A textual warning is an acceptable alternative.
 - The backend must validate the restriction and reject an invalid selection; never rely on client-side disabling alone.
 
-Edge case to finalize: a Mafia plurality tie produces no unique team target. Decide whether any tied top targets or no target are stored for the next-night restriction.
+If Mafia has a unique plurality target, record it for the next-night restriction even if Witch nullifies the kill. If Mafia has a top-vote tie or no submitted votes, no unique target is recorded and no Mafia target is blocked on the next night.
 
 ## 7. Discussion, voting and host control
 
@@ -244,7 +267,7 @@ Discussion and voting run concurrently:
 
 ### Public vote threshold (agreed)
 
-A player is eliminated only if they have strictly more than half of the living players' votes.
+A player is eliminated only if they have strictly more than half of the living players' votes. Public discussion votes may be changed any time before the host closes discussion. Self-voting is allowed.
 
 Required threshold = floor(livingPlayers / 2) + 1.
 
@@ -259,38 +282,58 @@ The highest vote count alone is not enough. If no candidate reaches the threshol
 
 Players may choose not to vote. No voting deadline exists.
 
-Open ballot rules: whether votes can be changed before closure and whether self-voting is allowed.
-
 ### Suicide Bomber and existing votes
 
 Detonation can happen any time while discussion is still open, including after votes have been cast. Remove votes submitted by the Suicide Bomber and the Bomber's target. Preserve votes from all other living players. The host later closes discussion as usual.
 
 ## 8. Timer settings and approval
 
-At the start of the game:
-- Host proposes Night action duration.
-- Host proposes discussion warning duration.
-- Every player must agree to the settings before the game starts.
-- If settings change, approvals are invalidated and collected again.
-- Settings are locked once the game starts.
+At the start of the game, the host enters the settings agreed by the group offline. The application does not run a timer-approval vote.
 
-There is no voting timer.
+| Setting | Allowed range | Default |
+| --- | --- | --- |
+| Night action duration | 10–45 seconds | 30 seconds |
+| Discussion warning duration | 1–5 minutes | 2 minutes |
 
-Open configuration details: allowable duration ranges/steps/defaults, how to handle players who disconnect or join during approval, and how a lack of unanimous approval is handled.
+The host may enter any value in the range; there are no preset increments. There is no voting timer. Timer and role settings are locked once the game starts.
+
+The consecutive-night target restriction is another configurable pre-game setting. The host records the group's offline decision. When enabled, the previous night's selected target is greyed out or clearly marked in the UI and server-side validation rejects repeat selection.
 
 ## 9. Narration and privacy
 
 - Host's device is the only public audio output.
 - All other player devices remain silent for narration.
 - The MVP is for players physically together.
-- No public narration may reveal role identity, private actions or Detective results.
+- No public narration may reveal role identity, private actions or Detective results, except that the Suicide Bomber voluntarily reveals their own role when announcing a detonation.
+- At game end, reveal every player's role. Other eliminated players' roles remain hidden until the game ends.
 - The Detective's nullification/investigation feedback is private UI, not spoken.
 - Mafia and Doctor are not told when their abilities are nullified; their actions simply fail.
+- The Suicide Bomber's own role is publicly revealed at detonation because they announce themselves; the target's role remains secret.
 - Suicide Bomber's detonation is announced by the player, not spoken by the app.
 
 Implementation note: browser text-to-speech with authored scripts is a reasonable MVP option. Audio permission, device selection, voice selection and playback recovery still need design. Never let the narration controller decide game outcomes.
 
-## 10. Suggested implementation architecture (not yet approved as final)
+## 10. Host continuity and rematches
+
+### Host authority and handover
+
+- The host remains the host and retains the Proceed to next round control after being eliminated.
+- If the host disconnects, allow 30 seconds for them to reconnect to the same room.
+- If they reconnect within 30 seconds, they retain host authority.
+- If they do not reconnect, transfer host responsibilities to the earliest-joined connected player.
+- If the former host reconnects after handover, they remain an ordinary player until a later game.
+- The new host becomes the only narration speaker and must enable audio on their device.
+- If nobody is connected, wait for a player to reconnect before host-controlled progression can continue.
+
+### Rematches and room lifecycle
+
+- A finished game can be replayed in the same room with the same room code but a fresh game identity.
+- Reset game settings to defaults and require the host to configure Mafia count, optional Witch/Bomber, timers and the consecutive-night restriction again.
+- Reset every player's ready state and assign all roles afresh.
+- Players may leave or join between games, subject to the room capacity.
+- Retain the host between games unless they leave the room. If they leave, transfer host to the earliest-joined connected player.
+
+## 11. Suggested implementation architecture (not yet approved as final)
 
 Follow the patterns already present in Fishbowl, but keep Mafia independent:
 - A game-specific frontend under src/games/mafia.
@@ -305,7 +348,7 @@ Do not introduce PostgreSQL, Redis, Kafka or microservices for this MVP without 
 
 Architecture is a proposal, not a coding authorization. The next work is to finish the open rules and turn this document into implementation-ready requirements before writing application code.
 
-## 11. Security and correctness invariants
+## 12. Security and correctness invariants
 
 - Server is authoritative for roles, life state, phase, timers, actions, votes, elimination and victory.
 - Never send all roles or private actions in a shared room snapshot.
@@ -322,25 +365,21 @@ Architecture is a proposal, not a coding authorization. The next work is to fini
 - Host speaker output must not be duplicated on other devices.
 - Private information must never be sent to the host speaker narration.
 
-## 12. Outstanding decisions before implementation
+## 13. Outstanding decisions before implementation
 
-1. Player minimum/maximum and role distribution by player count; when Witch and Suicide Bomber are added.
-2. Detective's exact successful investigation result.
-3. Whether players can change votes before host closure.
-4. Whether self-voting is allowed.
-5. Whether roles are revealed at elimination, at the end, or both.
-6. Witch self-targeting and complete night-action target eligibility.
-7. How target history behaves for a Mafia vote tie.
-8. Handling of missing Mafia ballots and early completion of the Mafia stage.
-9. Exact active-action confirmation interval after an early submission.
-10. Timer ranges, steps, defaults and approval behaviour for disconnects.
-11. Host-control fallback if host disconnects or is eliminated.
-12. Exact narration scripts, audio permission and voice/device selection.
-13. Whether game rematches reuse the room and how roles/timers are reconfigured.
+The major game rules have been agreed. The following implementation/product details remain:
+
+1. Exact narration phrase catalogue, voice/language, recording format and browser audio-permission handling.
+2. Whether Mafia members can change their submitted target vote during the Mafia action window.
+3. Detailed behaviour when the host's 30-second reconnection window expires and nobody else is connected.
+4. Room expiry, cleanup and capacity policy across rematches.
+5. Exact readiness behaviour when a player disconnects during setup, and whether the host can remove an absent player before starting.
+6. Whether the host can adjust role/timer settings after players mark ready but before starting (recommended: changing settings clears readiness).
+7. Whether the Detective self-investigation action should be discouraged visually (the result is Not Mafia).
 
 Do not silently invent answers for these items. Capture a decision in the requirements and update both the player rulebook and this context before implementing dependent logic.
 
-## 13. Future scope
+## 14. Future scope
 
 - Boss Mafia with a tie-breaking vote.
 - Additional optional characters.
