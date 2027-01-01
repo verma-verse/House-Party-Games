@@ -86,7 +86,19 @@ tests/
 
 ## Deployment
 
-The frontend production build is entirely static. Cloudflare Pages uses its SPA fallback to serve index.html at nested routes; Vite uses root-relative assets so direct links and reloads work on the pages.dev domain. Build command: `npm run build`, output directory: `dist`. Use the existing Cloudflare Pages Git integration; pushing changes to main triggers production deployment. A preview build can be deployed from any branch. Node.js 24 works with the current dependencies.
+The frontend production build is static. It has its own Cloudflare Worker configuration in `wrangler.jsonc`, which serves the Vite `dist` directory and falls back to `index.html` for client-side routes. The multiplayer API has a separate configuration in `wrangler.api.jsonc`. Keeping these separate prevents frontend Git deployments accidentally replacing the website with the API.
+
+In Cloudflare Workers & Pages, select the **house-party-games** frontend Worker and configure its Git build:
+
+| Setting | Value |
+| --- | --- |
+| Build command | `npm run build` |
+| Deploy command | `npm run deploy:frontend` (or `npx wrangler deploy`) |
+| Build variable | `VITE_FISHBOWL_API_URL` = the deployed API Worker URL |
+
+Set the variable under **Settings → Build → Build variables and secrets**. It is a public, build-time Vite setting, not a runtime Worker secret. Trigger a fresh build after changing it. With Git integration enabled, pushes to main deploy the frontend. Node.js 24 works with the current dependencies.
+
+The frontend Worker retains the legacy FishbowlRoom class export and existing migration tag to avoid deleting any Durable Object data created by earlier accidental API deployments. The frontend never invokes that class. Fishbowl uses the separately deployed API.
 
 ### Deploy the Fishbowl room server (Cloudflare Workers Free)
 
@@ -96,18 +108,18 @@ From the repository root, after `npm ci`:
 
 ```sh
 npx wrangler login
-npx wrangler deploy --var "ALLOWED_ORIGINS:https://YOUR-PAGES-PROJECT.pages.dev"
+npm run deploy:worker -- --var "ALLOWED_ORIGINS:https://YOUR-FRONTEND.workers.dev"
 ```
 
-Replace the example with the actual Pages origin (no trailing slash). For a custom domain or multiple allowed origins, use a comma-separated list. The checked-in `wrangler.jsonc` declares the Worker and SQLite-backed Durable Object migration. Wrangler prints the deployed HTTPS Worker URL.
+Replace the example with the actual frontend origin (no trailing slash). For a custom domain or multiple allowed origins, use a comma-separated list. The checked-in `wrangler.api.jsonc` declares the separate Worker and SQLite-backed Durable Object migration. Wrangler prints the deployed HTTPS Worker URL.
 
-In the existing Cloudflare Pages project, open Settings → Variables and Secrets (or Environment variables) and add this **build-time** variable for Production:
+In the frontend Worker, open **Settings → Build → Build variables and secrets** and add this production build-time variable:
 
 ```text
 VITE_FISHBOWL_API_URL=https://house-party-games-api.YOUR-SUBDOMAIN.workers.dev
 ```
 
-Use the actual URL Wrangler prints, without a trailing slash. Redeploy the Pages project so Vite embeds that URL. No backend secrets should be put in `VITE_*` variables. To deploy updates to the Worker, run the same Wrangler command again; Pages Git deployment only updates the frontend.
+Use the actual URL Wrangler prints, without a trailing slash. Trigger a fresh frontend build so Vite embeds that URL. No backend secrets should be put in `VITE_*` variables. To deploy updates to the Worker, run the same Wrangler command again; frontend Git deployment only updates the frontend.
 
 For local development, start `npm run dev:worker` in one terminal and `npm run dev` in another. Vite proxies both HTTP and WebSocket traffic to the local Worker. If testing with phones via a LAN URL, configure the local Worker allowed origin to match the Vite LAN origin and expose the Vite dev server with `npm run dev -- --host`. The Worker can remain bound to localhost behind the proxy.
 
@@ -120,7 +132,7 @@ npm run test:integration   # requires a running local Worker on port 8787
 
 The browser uses native WebSockets. Each code addresses a single Durable Object, which persists state in SQLite, validates player/host authority, projects only the active actor's card, and uses the WebSocket Hibernation API and server alarms. No per-second network timer polling. An anonymous public service can still exhaust free quotas; this is intended for casual groups, not a production anti-abuse or high-availability service.
 
-GitHub Pages (public repo on GitHub Free) and Vercel Hobby (personal/non-commercial) are also frontend options, but Fishbowl still needs its room Worker.
+Cloudflare Pages, GitHub Pages (public repo on GitHub Free) and Vercel Hobby (personal/non-commercial) are also frontend options, but Fishbowl still needs its room Worker. For Cloudflare Pages use `npm run build`, output `dist`, and Settings → Variables and Secrets for the build variable.
 
 ## Roadmap
 

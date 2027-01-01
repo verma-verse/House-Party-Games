@@ -12,10 +12,11 @@
     "preview": "vite preview",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "typecheck": "tsc -b",
-    "dev:worker": "wrangler dev",
+    "dev:worker": "wrangler dev --config wrangler.api.jsonc",
     "typecheck:worker": "tsc -p worker/tsconfig.json",
-    "deploy:worker": "wrangler deploy",
-    "test:integration": "node tests/fishbowl.integration.mjs"
+    "deploy:worker": "wrangler deploy --config wrangler.api.jsonc",
+    "test:integration": "node tests/fishbowl.integration.mjs",
+    "deploy:frontend": "wrangler deploy --config wrangler.jsonc"
   },
   "dependencies": {
     "react": "^19.3.1",
