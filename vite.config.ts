@@ -6,4 +6,5 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   // Absolute asset paths support direct navigation and refresh at nested SPA URLs.
   base: '/',
+  server: { proxy: { '/api/fishbowl': { target: 'http://127.0.0.1:8787', ws: true } } },
 });

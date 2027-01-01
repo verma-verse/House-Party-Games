@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
-export function PageShell({ children, onEndGame, storageOkay = true }: {
+export function PageShell({ children, onEndGame, storageOkay = true, deviceLabel = 'On this device only' }: {
   children: ReactNode;
   onEndGame?: () => void;
   storageOkay?: boolean;
+  deviceLabel?: string;
 }) {
   return (
     <div className="min-h-dvh">
@@ -13,7 +14,7 @@ export function PageShell({ children, onEndGame, storageOkay = true }: {
         {onEndGame ? (
           <button type="button" onClick={onEndGame} className="rounded-xl border border-[#ddbfb6] bg-white px-3 py-2 text-sm font-bold text-[#8b3d29] hover:bg-[#fbeddc]">End game</button>
         ) : (
-          <span className="text-xs text-moss-muted">On this device only</span>
+          <span className="text-xs text-moss-muted">{deviceLabel}</span>
         )}
       </header>
       <main className="mx-auto max-w-6xl px-5 py-8 pb-12 sm:px-8 sm:py-12">
