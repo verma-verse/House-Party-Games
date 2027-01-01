@@ -665,7 +665,6 @@ export function project(room: Room, self: string, online: Set<string>, now: numb
     } : undefined,
     myRole: me.role ?? undefined,
     myFaction: me.faction ?? undefined,
-    myAbilityStatus: me.abilityStatus,
     myWinContribution: me.winContribution ?? undefined,
     myInvestigationResult: me.investigationResult,
     isHost,
