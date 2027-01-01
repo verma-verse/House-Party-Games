@@ -204,6 +204,7 @@ test('Suicide Bomber reveals only themselves, removes their own vote and the tar
     votes: {
       [room.players[0].id]: room.players[1].id,
       [room.players[1].id]: room.players[0].id,
+      [room.players[2].id]: room.players[3].id,
       [room.players[3].id]: room.players[2].id,
       [room.players[4].id]: room.players[3].id,
     },
@@ -219,6 +220,7 @@ test('Suicide Bomber reveals only themselves, removes their own vote and the tar
   assert.equal(room.discussion?.warningDeadline, 60_100);
   assert.equal(room.discussion?.votes[bomber.id], undefined);
   assert.equal(room.discussion?.votes[target.id], undefined);
+  assert.equal(room.discussion?.votes[room.players[2].id], bomber.id, 'a living player\'s ballot remains even when it targets the Bomber');
   assert.equal(room.phase, 'discussion');
   const observerView = project(room, room.players[0].id, online, 501);
   assert.equal(observerView.players.find(p => p.id === bomber.id)?.role, 'SUICIDE_BOMBER');
