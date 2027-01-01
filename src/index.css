@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f6f5ef;
+  --color-ink: #202720;
+  --color-moss: #304735;
+  --color-moss-muted: #5f6c60;
+  --color-line: #dbddd1;
+  --color-coral: #e47b57;
+}
+
+@layer base {
+  html {
+    font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+    color: var(--color-ink);
+    background: var(--color-paper);
+    color-scheme: light;
+  }
+
+  button, input, textarea {
+    font: inherit;
+  }
+
+  button:not(:disabled) { cursor: pointer; }
+
+  :focus-visible {
+    outline: 3px solid var(--color-coral);
+    outline-offset: 3px;
+  }
+}
