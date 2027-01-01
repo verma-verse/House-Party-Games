@@ -307,6 +307,7 @@ test('spelling a Villager does not cancel Doctor protection applied to that Vill
   acknowledgeWake(room, online, 6_301);
   applyCommand(room, detective.id, { type: 'NIGHT_ACTION', targetId: mafia.id }, 6_400, online);
   advanceClock(room, 9_400, online, fixedRandom);
+  acknowledgeWake(room, online, 9_400);
   applyCommand(room, doctor.id, { type: 'NIGHT_ACTION', targetId: victim.id }, 9_500, online);
   advanceClock(room, 12_500, online, fixedRandom);
 
