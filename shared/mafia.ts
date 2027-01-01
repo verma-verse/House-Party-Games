@@ -180,6 +180,7 @@ export interface Snapshot {
   myRole?: CharacterRole;
   myFaction?: Faction;
   myAbilityStatus?: AbilityStatus;
+  myWinContribution?: WinContribution;
   myInvestigationResult?: 'MAFIA' | 'NOT_MAFIA' | 'NULLIFIED';
   isHost: boolean;
   readyCount: number;
