@@ -537,7 +537,7 @@ export function handleReconnect(room: Room, playerId: string): void {
 export function claimHostIfMissing(room: Room, online: Set<string>, now: number): boolean {
   if (room.players.some(player => player.id === room.hostId)) return false;
   const nextHost = room.players
-    .filter(player => online.has(player.id))
+    .filter(player => player.id !== room.hostExclusionId && online.has(player.id))
     .sort((a, b) => a.joinedAt - b.joinedAt)[0];
   if (!nextHost) return false;
   room.hostId = nextHost.id;
@@ -554,13 +554,19 @@ export function advanceClock(
   let changed = false;
 
   if (room.hostTransferDeadline !== undefined && now >= room.hostTransferDeadline) {
+    const formerHostId = room.hostId;
     const nextHost = room.players
-      .filter(player => player.id !== room.hostId && online.has(player.id))
+      .filter(player => player.id !== formerHostId && online.has(player.id))
       .sort((a, b) => a.joinedAt - b.joinedAt)[0];
     delete room.hostTransferDeadline;
     if (nextHost) {
       room.hostId = nextHost.id;
       emit(room, { type: 'HOST_CHANGED', hostId: nextHost.id, hostName: nextHost.name }, now);
+    } else {
+      // The former host's grace period has expired. Leave the room hostless until
+      // another eligible player reconnects; the former host cannot reclaim the slot.
+      room.hostExclusionId = formerHostId;
+      room.hostId = '';
     }
     changed = true;
   }
