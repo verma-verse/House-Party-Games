@@ -554,10 +554,13 @@ export function project(room: Room, self: string, online: Set<string>, now: numb
   const isHost = room.hostId === self;
   const isMafia = me.role === 'MAFIA' && me.alive;
   const connected = room.players.filter(player => online.has(player.id));
+  let settingsValid = true;
+  try { validateSettings(room.settings, room.players.length); } catch { settingsValid = false; }
   const canStart = isHost
     && room.phase === 'lobby'
     && room.players.length >= MIN_PLAYERS
     && room.players.length <= MAX_PLAYERS
+    && settingsValid
     && connected.length > 0
     && connected.every(player => player.ready);
   const leader = room.night?.step === 'MAFIA' ? uniqueMafiaLeader(room.night.mafiaVotes) : null;
