@@ -324,8 +324,11 @@ function resolveDiscussion(room: Room, now: number, random: () => number): void 
   const discussion = room.discussion;
   if (!discussion) return;
   const living = livingPlayers(room);
-  const validVotes = Object.entries(discussion.votes).filter(([voterId, targetId]) =>
-    living.some(player => player.id === voterId) && living.some(player => player.id === targetId));
+  // A living voter's ballot is retained even if its chosen target was eliminated
+  // by the Bomber during discussion. Such a ballot simply cannot eliminate that
+  // already-dead player a second time.
+  const validVotes = Object.entries(discussion.votes).filter(([voterId]) =>
+    living.some(player => player.id === voterId));
   const counts = new Map<string, number>();
   validVotes.forEach(([, targetId]) => counts.set(targetId, (counts.get(targetId) ?? 0) + 1));
   const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
