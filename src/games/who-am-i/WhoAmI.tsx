@@ -36,8 +36,8 @@ function EntryForm({ roomCode }: { roomCode?: string }) {
     finally { setBusy(false); }
   }
   return <div className="mx-auto max-w-xl">
-    <Link to={roomCode ? '/who-am-i' : '/'} className="text-sm font-bold text-moss-muted">← {roomCode ? 'Who Am I?' : 'All games'}</Link>
-    <h1 className="mt-4 text-5xl font-extrabold tracking-tight">Who Am I?</h1>
+    {roomCode && <Link to="/who-am-i" className="text-sm font-bold text-moss-muted">← Who Am I?</Link>}
+    <h1 className={(roomCode ? 'mt-4 ' : '') + "text-5xl font-extrabold tracking-tight"}>Who Am I?</h1>
     <p className="mt-3 text-moss-muted">Ask yes-or-no questions and be the first to guess your secret identity.</p>
     <div className={panel + ' mt-8 space-y-5'}>
       {roomCode && <h2 className="text-2xl font-extrabold">Join room {roomCode}</h2>}
@@ -162,16 +162,16 @@ export function WhoAmIRoomPage() {
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const { state, status, error, send, pending, clockRef } = useRoom(code, token);
   const navigate = useNavigate();
-  const [leaving, setLeaving] = useState(false);
+  const [leavingTo, setLeavingTo] = useState<string | null>(null);
   useGameNavigationGuard({
-    isGameActive: () => !leaving && Boolean(state && state.phase !== 'finished'),
+    isGameActive: () => !leavingTo && Boolean(state && state.phase !== 'finished'),
     isPlayRoute: path => path.toUpperCase().replace(/\/$/, '') === codePath(code).toUpperCase(),
     isDialogOpen: () => !!confirmation,
     onDismissDialog: () => setConfirmation(null),
-    onConfirmExit: () => setConfirmation({ title: 'Leave this room?', description: 'The room stays open. You can reconnect using the same invite link on this device.', confirmLabel: 'Leave', onConfirm: () => { setLeaving(true); } }),
+    onConfirmExit: destination => setConfirmation({ title: 'Leave this room?', description: 'The room stays open. You can reconnect using the same invite link on this device.', confirmLabel: 'Leave', onConfirm: () => { setLeavingTo(destination === '/' ? '/' : '/who-am-i'); } }),
   });
   // Navigation after the guard has been disabled.
-  if (leaving) return <LeaveRoom navigate={navigate} />;
+  if (leavingTo) return <LeaveRoom navigate={navigate} destination={leavingTo} />;
   if (!ROOM_CODE.test(code)) return <PageShell deviceLabel="Multiplayer"><p>Invalid room code.</p><Link to="/who-am-i">Back to Who Am I?</Link></PageShell>;
   if (!token || status === 'invalid') return <PageShell deviceLabel="Multiplayer">{error && <p className="mb-4 text-center text-red-700">{error}</p>}<EntryForm key={code} roomCode={code} /></PageShell>;
   const disabled = pending || status !== 'connected';
@@ -189,7 +189,7 @@ export function WhoAmIRoomPage() {
   </PageShell>;
 }
 
-function LeaveRoom({ navigate }: { navigate: ReturnType<typeof useNavigate> }) {
-  useEffect(() => { void navigate('/who-am-i', { replace: true }); }, [navigate]);
+function LeaveRoom({ navigate, destination }: { navigate: ReturnType<typeof useNavigate>; destination: string }) {
+  useEffect(() => { void navigate(destination, { replace: true }); }, [navigate, destination]);
   return null;
 }

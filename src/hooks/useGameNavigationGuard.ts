@@ -6,7 +6,7 @@ interface Options {
   isGameActive: () => boolean;
   isPlayRoute: (pathname: string) => boolean;
   isDialogOpen: () => boolean;
-  onConfirmExit: () => void;
+  onConfirmExit: (destination: string) => void;
   onDismissDialog: () => void;
 }
 
@@ -39,9 +39,10 @@ export function useGameNavigationGuard(options: Options) {
     if (handled.current === blocker) return;
     handled.current = blocker;
     const action = blockedNavigationAction(isDialogOpen());
+    const destination = blocker.location.pathname;
     blocker.reset();
 
     if (action === 'dismiss-dialog') onDismissDialog();
-    else onConfirmExit();
+    else onConfirmExit(destination);
   }, [blocker, isDialogOpen, onConfirmExit, onDismissDialog]);
 }

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 
 export function PageShell({ children, onEndGame, storageOkay = true, deviceLabel }: {
   children: ReactNode;
@@ -7,10 +7,17 @@ export function PageShell({ children, onEndGame, storageOkay = true, deviceLabel
   storageOkay?: boolean;
   deviceLabel?: string;
 }) {
+  const isHome = useLocation().pathname === '/';
   return (
     <div className="min-h-dvh">
       <header className={`mx-auto flex w-full max-w-6xl items-center justify-between gap-4 border-b border-line bg-paper px-5 py-5 sm:px-8 ${onEndGame ? 'sticky top-0 z-30' : ''}`}>
-        <Link to="/" className="text-2xl font-extrabold tracking-tighter">houseparty<span className="text-coral">.</span></Link>
+        {isHome ? (
+          <Link to="/" className="text-2xl font-extrabold tracking-tighter">houseparty<span className="text-coral">.</span></Link>
+        ) : (
+          <Link to="/" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 text-sm font-bold text-moss hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss">
+            <span aria-hidden="true" className="text-lg leading-none">←</span> All games
+          </Link>
+        )}
         {onEndGame ? (
           <button type="button" onClick={onEndGame} className="rounded-xl border border-[#ddbfb6] bg-white px-3 py-2 text-sm font-bold text-[#8b3d29] hover:bg-[#fbeddc]">End game</button>
         ) : deviceLabel ? (

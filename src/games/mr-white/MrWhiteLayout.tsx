@@ -15,7 +15,6 @@ export interface MrWhiteContext {
   game: GameSession | null;
   wordVisible: boolean;
   onStart: (setup: GameSetup) => void;
-  onSetupBack: () => void;
   onReveal: () => void;
   onPass: () => void;
   onNextSpeaker: () => void;
@@ -125,30 +124,28 @@ export function MrWhiteLayout() {
     });
   }
 
-  function requestEndGame() {
+  function requestEndGame(returnHome = false) {
     const current = gameRef.current;
     if (!current || current.phase === 'finished') return;
     setConfirmation({
       title: 'End this game?',
-      description: 'This will immediately end the game and reveal all players’ roles and words. No winner will be declared.',
+      description: returnHome
+        ? 'This will immediately end the game and return you to All games. No winner will be declared.'
+        : 'This will immediately end the game and reveal all players’ roles and words. No winner will be declared.',
       confirmLabel: 'End game',
       onConfirm: () => {
         setVisiblePlayerId(null);
         updateGame(endGame(current));
+        if (returnHome) void navigate('/', { replace: true });
       },
     });
-  }
-
-  function setupBack() {
-    if (location.state?.fromHomepage === true) void navigate(-1);
-    else void navigate('/', { replace: true });
   }
 
   useGameNavigationGuard({
     isGameActive: () => Boolean(gameRef.current && gameRef.current.phase !== 'finished'),
     isPlayRoute: isMrWhitePlay,
     isDialogOpen: () => confirmationRef.current !== null,
-    onConfirmExit: requestEndGame,
+    onConfirmExit: destination => requestEndGame(destination === '/'),
     onDismissDialog: () => setConfirmation(null),
   });
 
@@ -183,7 +180,6 @@ export function MrWhiteLayout() {
     profile, game,
     wordVisible: Boolean(game && game.phase === 'revealed' && game.players[game.revealIndex].id === visiblePlayerId),
     onStart: requestStart,
-    onSetupBack: setupBack,
     onReveal: reveal,
     onPass: pass,
     onNextSpeaker: () => { if (game) updateGame(nextSpeaker(game)); },
@@ -195,7 +191,7 @@ export function MrWhiteLayout() {
   };
 
   return (
-    <PageShell storageOkay={storageOkay} onEndGame={playing ? requestEndGame : undefined}>
+    <PageShell storageOkay={storageOkay} onEndGame={playing ? () => requestEndGame() : undefined}>
       <Outlet context={context} />
       {confirmation && <ConfirmDialog confirmation={confirmation} onDismiss={() => setConfirmation(null)} />}
     </PageShell>

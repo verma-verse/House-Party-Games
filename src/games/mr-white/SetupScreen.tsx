@@ -18,10 +18,9 @@ function countOptions(max: number) {
 
 const selectClass = 'w-full rounded-xl border border-line bg-white px-4 py-3 text-sm font-semibold';
 
-export function SetupScreen({ profile, onStart, onBack }: {
+export function SetupScreen({ profile, onStart }: {
   profile: Profile;
   onStart: (setup: GameSetup) => void;
-  onBack: () => void;
 }) {
   const [names, setNames] = useState(() => initialNames(profile));
   const [playerCount, setPlayerCount] = useState(names.length);
@@ -63,7 +62,6 @@ export function SetupScreen({ profile, onStart, onBack }: {
 
   return (
     <section className="mx-auto w-full max-w-2xl">
-      <button type="button" onClick={onBack} className="mb-5 text-sm font-semibold text-moss hover:underline">← All games</button>
       <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl">Set up Mr. White</h1>
       <form onSubmit={submit} className="mt-6 space-y-5">
         <div className="rounded-3xl border border-line bg-white p-5 sm:p-7">

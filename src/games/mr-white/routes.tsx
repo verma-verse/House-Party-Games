@@ -5,8 +5,8 @@ import { MR_WHITE } from './paths';
 import { SetupScreen } from './SetupScreen';
 
 export function MrWhiteSetupRoute() {
-  const { profile, onStart, onSetupBack } = useOutletContext<MrWhiteContext>();
-  return <SetupScreen profile={profile} onStart={onStart} onBack={onSetupBack} />;
+  const { profile, onStart } = useOutletContext<MrWhiteContext>();
+  return <SetupScreen profile={profile} onStart={onStart} />;
 }
 
 export function MrWhitePlayRoute() {
