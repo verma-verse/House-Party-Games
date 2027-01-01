@@ -69,6 +69,12 @@ export class MafiaRoom extends DurableObject<Env> {
 
   private async expire(room: Room | undefined, now: number): Promise<Room | undefined> {
     if (!room || room.expiresAt > now) return room;
+    if (this.online().size > 0) {
+      // Connected rooms stay alive; the idle TTL applies only after everyone disconnects.
+      room.expiresAt = now + ROOM_TTL;
+      await this.save(room);
+      return room;
+    }
     for (const socket of this.ctx.getWebSockets()) socket.close(4003, 'Room expired');
     await this.ctx.storage.deleteAll();
     await this.ctx.storage.deleteAlarm();
