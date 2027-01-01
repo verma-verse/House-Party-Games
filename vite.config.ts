@@ -4,6 +4,6 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  // Relative assets work on a subpath as well as a custom domain.
-  base: './',
+  // Absolute asset paths support direct navigation and refresh at nested SPA URLs.
+  base: '/',
 });

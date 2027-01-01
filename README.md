@@ -1,6 +1,6 @@
 # House-Party-Games
 
-A mobile-first party game collection for groups playing together in person. All gameplay runs locally in the browser. React + TypeScript, Vite and Tailwind CSS; no backend, accounts, room server or paid API.
+A mobile-first party game collection for groups playing together in person. All gameplay runs locally in the browser. React + TypeScript, React Router, Vite and Tailwind CSS; no backend, accounts, room server or paid API.
 
 ## Getting started
 
@@ -35,21 +35,39 @@ The original word-pair bank is in `src/games/mr-white/words.ts`: English, Easy/M
 - Played word-pair IDs are kept in SessionStorage, with the currently persisted pair also excluded from a replay when possible.
 - Browser storage is origin- and device-specific, not cryptographically private from anyone inspecting browser developer tools. No data is sent to a server.
 
+## Routes and navigation
+
+The app uses React Router's browser-history data router. Each game owns a route layout and can add its own child routes, for example a future `/fishbowl/room/:code`.
+
+| Route | Screen |
+| --- | --- |
+| `/` | Homepage |
+| `/mr-white` | Player and role setup |
+| `/mr-white/play` | Active game (all turns/reveals/rounds stay on this path) |
+| `/mr-white/results` | Finished game |
+
+In-app Back during play opens the end-game confirmation. Back while a confirmation is open cancels it and stays on the current screen. Confirming early termination replaces the play route with results, so Back normally returns to setup. Refreshing a game restores its persisted state; direct play/results routes redirect safely when the required session is absent or in the wrong phase. An unfinished game cannot be revealed by visiting its results URL.
+
+The navigation guard handles same-document SPA history. Browsers may leave the site entirely or close the tab without a custom confirmation; local session recovery protects against that case.
+
 ## Structure
 
 ```
 src/
-  components/        # Reusable name autocomplete
+  components/        # Page shell, name autocomplete and confirmation dialog
+  hooks/             # Reusable game navigation guard
+  pages/             # Homepage
   games/mr-white/    # Pure game engine, typed data, word bank and UI
   lib/storage.ts     # Validated browser storage
-  App.tsx            # Homepage and single-page game flow
+  router.tsx         # Top-level routes and game route layouts
+  App.tsx            # Router provider
   index.css          # Tailwind theme
 tests/
 ```
 
 ## Deployment
 
-The production build is entirely static. Build command: `npm run build`, output directory: `dist`. Use the existing Cloudflare Pages Git integration; pushing changes to main triggers production deployment. A preview build can be deployed from any branch. Node.js 24 works with the current dependencies.
+The production build is entirely static. Cloudflare Pages uses its SPA fallback to serve index.html at nested routes; Vite uses root-relative assets so direct links and reloads work on the pages.dev domain. Build command: `npm run build`, output directory: `dist`. Use the existing Cloudflare Pages Git integration; pushing changes to main triggers production deployment. A preview build can be deployed from any branch. Node.js 24 works with the current dependencies.
 
 GitHub Pages (public repo on GitHub Free) and Vercel Hobby (personal/non-commercial) are also options.
 
