@@ -4,6 +4,7 @@ import type { Command, Room, ServerMessage, Snapshot } from '../shared/mafia.ts'
 import {
   advanceClock,
   applyCommand,
+  claimHostIfMissing,
   createRoom,
   handleDisconnect,
   handleReconnect,
@@ -144,6 +145,7 @@ export class MafiaRoom extends DurableObject<Env> {
           socket.serializeAttachment({ playerId });
           // A reconnect at/after the grace deadline must not cancel an already-due handover.
           advanceClock(room, now, this.online());
+          claimHostIfMissing(room, this.online(), now);
           handleReconnect(room, playerId);
           room.updatedAt = now;
           room.expiresAt = now + ROOM_TTL;
