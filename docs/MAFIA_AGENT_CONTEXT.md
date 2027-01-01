@@ -2,7 +2,7 @@
 
 > **Purpose:** Handoff context for future agents and developers working on the Mafia game in House Party Games. Read this before proposing or changing implementation.
 >
-> **Current status:** Initial application implementation has been committed: shared types, deterministic engine, Mafia Durable Object/API, React room/game UI, host-only narration scripts, and unit/integration test files. The tests and builds have not yet been executed in the current editing environment. Do not describe the game as production-ready or deployed until verification and deployment are complete.
+> **Current status:** The first application implementation is committed. GitHub Actions verification passed on commit `40bf4107e8308e80afdf71247aa5768bab4827da`: frontend and Worker typechecks, all 55 unit tests, and the Vite production build. The separate live Worker/WebSocket integration test has not yet been run, and the application has not been deployed or manually playtested. Do not describe it as production-ready.
 
 ## 1. Project and repository
 
@@ -10,7 +10,7 @@
 - Default branch inspected: main
 - Existing application: House Party Games, a collection of browser-based party games.
 - Current games listed in README: Mr. White, Fishbowl and Who Am I?
-- Planned new game: Mafia, to be added to this same repository.
+- New game under implementation: Mafia, being added to this same repository.
 - Product goal: replace the human moderator (commonly called God) with a deterministic online game engine and automated narrator, while allowing every human participant to play.
 
 ### Existing stack (read-only repository inspection)
@@ -373,7 +373,7 @@ Use the existing Fishbowl multiplayer implementation as the platform reference, 
 - `src/games/mafia/narration/controller.ts`: host-device-only speech playback adapter. The first implementation uses the browser SpeechSynthesis API; recorded audio and voice/language selection remain future work.
 - `src/games/mafia/client.ts`: uses the existing shared multiplayer client with the `mafia` API namespace. The room page supports auto-reconnect and a manual reconnect action.
 - `tests/mafia-engine.test.ts`: deterministic unit tests for role distribution, Mafia finalization, nullification, parity, target restrictions, Bomber, discussion majority, host continuity and rematches.
-- `tests/mafia.integration.mjs`: current initial WebSocket integration coverage for room creation/join, five clients, ready/start, private role assignments and role leakage.
+- `tests/mafia.integration.mjs`: initial WebSocket integration coverage for room creation/join, five clients, ready/start, private role assignments and role leakage. This has not yet been run against a live local Worker.
 - `.github/workflows/ci.yml`: GitHub Actions verification for frontend/Worker typechecks, unit tests and production frontend build.
 
 ### State machine
@@ -423,14 +423,16 @@ The first implementation is present in these files:
 - `tests/mafia-engine.test.ts`
 - `tests/mafia.integration.mjs`
 
-Integration commands:
-- `npm run typecheck`
-- `npm run typecheck:worker`
-- `npm test`
-- `npm run build`
-- Start the API with `npm run dev:worker`, then run `npm run test:integration:mafia`.
+Verification status:
+- Passed on commit `40bf4107e8308e80afdf71247aa5768bab4827da` (GitHub Actions run [#53116438311](https://github.com/verma-verse/House-Party-Games/actions/runs/53116438311)):
+  - `npm run typecheck` — passed.
+  - `npm run typecheck:worker` — passed.
+  - `npm test` — 55 passed, 0 failed.
+  - `npm run build` — passed.
+- Not yet run: start the API with `npm run dev:worker`, then run `npm run test:integration:mafia` to exercise the room through live WebSockets.
+- CI's `npm ci` reported 3 high-severity dependency audit findings. Review them separately; do not run `npm audit fix --force` as part of Mafia work without checking the upgrade impact.
 
-These commands have not yet been run in the current editing environment. Review their results before treating the first implementation as verified.
+The successful workflow verifies compilation, unit tests and the frontend build only. It does not prove deployed Durable Object behavior or a complete real-device game.
 
 ### Deployment constraints
 
@@ -460,8 +462,8 @@ The core game rules and main implementation architecture are settled. Keep these
 
 1. Exact narration phrase catalogue, voice/language, recording format and browser audio-permission recovery.
 2. Whether the UI should visually discourage Detective self-investigation (the allowed action returns Not Mafia).
-3. Whether the host may remove an absent player during setup, and how an absent player's readiness affects starting.
-4. Exact room idle TTL, cleanup and capacity policy. A room with no connected players must expire rather than remain alive indefinitely.
+3. Whether the host should retain the initial UI control to remove an absent player during setup. Absent players currently do not block the connected group from starting.
+4. Exact room idle TTL and cleanup policy. The current implementation uses a 12-hour idle expiry after all clients disconnect; this is an operational default.
 5. Visibility of town discussion ballots before resolution (private ballots versus public ballot display). Do not expose ballot details accidentally; make projection explicit.
 6. Mafia quorum is intentionally zero in the initial interpretation: any unique plurality, even a single submitted ballot, enables Finalize Kill. Revisit only if playtesting or a new explicit decision changes it.
 
