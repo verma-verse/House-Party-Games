@@ -207,7 +207,23 @@ test('Witch spelling Doctor silently disables protection', () => {
   advanceClock(room, 12_500, online, fixedRandom);
 
   assert.equal(villager.alive, false, 'The save does not work when Doctor is spelled');
+  assert.equal(doctor.abilityStatus, 'NULLIFIED');
   assert.equal(doctor.investigationResult, undefined);
+});
+
+test('a Detective who is spelled receives private nullification feedback even without submitting a target', () => {
+  const { room, online } = makeRoom(5);
+  setRoles(room, ['MAFIA', 'DOCTOR', 'DETECTIVE', 'VILLAGER', 'VILLAGER']);
+  const detective = room.players[2];
+  setNight(room, 'DOCTOR', 100, 1_000);
+  room.night!.witchTargetId = detective.id;
+
+  advanceClock(room, 1_000, online, fixedRandom);
+
+  assert.equal(detective.abilityStatus, 'NULLIFIED');
+  assert.equal(detective.investigationResult, 'NULLIFIED');
+  assert.equal(project(room, detective.id, online, 1_001).myInvestigationResult, 'NULLIFIED');
+  assert.equal(project(room, room.players[3].id, online, 1_001).myInvestigationResult, undefined);
 });
 
 test('consecutive target restriction is validated by the engine, including Mafia team target', () => {
