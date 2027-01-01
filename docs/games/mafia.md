@@ -308,11 +308,12 @@ The host remains the host and keeps the **Proceed to next round** control even a
 If the host disconnects:
 1. The host has 30 seconds to reconnect to the same room.
 2. If they reconnect within that window, they retain host privileges.
-3. If they do not reconnect, host responsibilities transfer to the earliest-joined connected player.
-4. If the previous host reconnects after handover, they remain an ordinary player until a later game.
-5. The new host's device becomes the narration device and must have audio enabled.
+3. If they do not reconnect, host responsibilities transfer to the earliest-joined eligible connected player.
+4. If nobody else is connected when the grace period expires, the room temporarily has no host. The first eligible player to reconnect takes over.
+5. The former host cannot reclaim host privileges during that game, even if they reconnect after the handover.
+6. The new host's device becomes the narration device and must have audio enabled.
 
-If nobody is connected, the room expires after its idle lifetime rather than remaining active indefinitely. A disconnected player can reconnect using their existing room session; they remain an absentee and are not automatically eliminated. If they miss an action deadline, that action is unused. The exact room idle lifetime is an operational setting and may change with deployment.
+A disconnected player can reconnect using their existing room session; they remain an absentee and are not automatically eliminated. If they miss an action deadline, that action is unused. The current room implementation expires a room after 12 hours without room activity once everyone has disconnected; this is an operational default and may change with deployment.
 
 ### Rematches and room lifecycle
 
