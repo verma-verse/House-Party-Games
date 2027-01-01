@@ -58,6 +58,7 @@ function setNight(room: Room, step: NightStep, now = 100, deadline = 10_000) {
 
 test('role configuration enforces player count, optional-role minimums and one Villager', () => {
   assert.doesNotThrow(() => validateSettings({ ...DEFAULT_SETTINGS, mafiaCount: 1 }, 5));
+  assert.doesNotThrow(() => validateSettings({ ...DEFAULT_SETTINGS, nightActionSeconds: 10.5, discussionMinutes: 1.25 }, 8));
   assert.throws(() => validateSettings({ ...DEFAULT_SETTINGS, includeWitch: true }, 6), /at least 7/);
   assert.throws(() => validateSettings({ ...DEFAULT_SETTINGS, includeSuicideBomber: true }, 7), /at least 8/);
   assert.throws(() => validateSettings({ ...DEFAULT_SETTINGS, mafiaCount: 3 }, 5), /Villager/);
