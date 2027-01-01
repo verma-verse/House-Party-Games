@@ -80,13 +80,15 @@ Private information must never be spoken by the narrator.
 
 ## 3. Character model and formal victory
 
-Do not collapse a character into only a role and an alive/dead flag. Keep these independent concepts separate:
+Do not collapse a character into only a role and an alive/dead flag. Keep these independent concepts separate in the implementation:
 - Character role (Mafia, Villager, Detective, Doctor, Witch, Suicide Bomber).
-- Formal faction/team classification.
-- Informal allegiance (not collected or stored for Witch or Suicide Bomber).
-- Ability status for the current turn/night (available, used, nullified, inactive, etc.).
+- Formal faction/team classification: Mafia, Town or Independent.
+- Ability status: available, used, nullified, unused or inactive.
 - Life status.
-- Formal win eligibility / contribution to victory calculation.
+- Formal win contribution: Mafia or non-Mafia for parity calculation.
+- Informal allegiance is not an application field and is never collected or stored for Witch or Suicide Bomber.
+
+The shared Player model has separate `role`, `faction`, `abilityStatus`, `alive` and `winContribution` properties. Witch and Bomber are `INDEPENDENT` but contribute `NON_MAFIA`. Ability status is server-private: do not project it to the player when doing so would reveal to Mafia or Doctor that their action was nullified. Detective nullification is the intentional exception and appears as their own private investigation feedback.
 
 Witch and Suicide Bomber do not have independent win conditions. Their informal allegiance is personal and is not an application field. The formal game ends with Town or Mafia winning.
 
@@ -328,34 +330,32 @@ The consecutive-night target restriction is another configurable pre-game settin
 
 Implementation note: browser text-to-speech with authored scripts is a reasonable MVP option. Audio permission, device selection, voice selection and playback recovery still need design. Never let the narration controller decide game outcomes.
 
-## 10. Host continuity and rematches
+## 10. Host continuity, reconnection and rematches
 
 ### Host authority and handover
 
-- The host remains the host and retains the Proceed to next round control after being eliminated.
-- If the host disconnects, allow 30 seconds for them to reconnect to the same room.
+- The host remains an ordinary player and retains the Proceed to next round control after being eliminated.
+- If the host disconnects, allow 30 seconds for reconnection to the same player identity.
 - If they reconnect within 30 seconds, they retain host authority.
-- If they do not reconnect, transfer host responsibilities to the earliest-joined connected player.
-- If the former host reconnects after handover, they remain an ordinary player until a later game.
-- The new host becomes the only narration speaker and must enable audio on their device.
-- If nobody is connected, the room remains dormant only until its idle expiry (currently 12 hours since the last room activity). Reconnection before expiry restores the room; after expiry the room and session are removed.
-
-### Disconnection, absentees and room lifecycle
-
-- Players have an option to reconnect to their existing room/player identity.
-- A disconnected player is not automatically eliminated; they remain an absentee in the game. If an action window expires while they are absent, their ability is unused.
-- If the host disconnects, allow 30 seconds for them to reconnect. If they return in time, they retain host responsibilities. Otherwise transfer host responsibilities to the earliest-joined connected player.
+- At expiry, transfer host responsibilities to the earliest-joined eligible connected player.
+- If nobody else is connected at expiry, leave the room temporarily hostless. The first eligible player to reconnect can claim host.
+- A former host whose grace period expired is excluded from becoming host again until the next game, even when no successor was connected at the deadline.
 - A former host who reconnects after handover returns as an ordinary player until the next game.
-- If no players remain connected, the room expires rather than being kept alive indefinitely. The exact idle TTL/cleanup policy is still an operational detail to set consistently with the existing room infrastructure.
-- During setup, disconnected players should be shown an option to reconnect; if they cannot, mark them absent rather than silently removing them. Whether the host may remove an absent player before starting remains open.
+- New host becomes the only narration speaker and must explicitly enable audio on their device.
 
-### Rematches
+### Disconnection, absentees and room expiry
+
+- Players can reconnect using their existing room session/player identity. The UI includes automatic reconnect plus a manual Reconnect now control.
+- A disconnected player is not automatically eliminated; they remain an absentee. If an action deadline expires while they are absent, their ability is unused.
+- Connected rooms remain alive. When nobody is connected, the current implementation expires the room after 12 hours without room activity. This is an initial operational default, not a user-selected game rule.
+- During setup, an absent player does not have to be ready for the connected group to start. The initial UI also lets the host remove an absent player; keeping that control is still a product decision.
+
+### Rematches and between-game membership
 
 - A finished game can be replayed in the same room with the same room code but a fresh game identity.
-- Reset game settings to defaults and require the host to configure Mafia count, optional Witch/Bomber, timers and the consecutive-night restriction again.
-- Reset every player's ready state and assign all roles afresh.
-- Players may leave or join between games, subject to the room capacity.
-- Retain the host between games unless they leave the room. If they leave, transfer host to the earliest-joined connected player.
+- Reset game settings to defaults, player readiness, roles, abilities, prior targets, and former-host exclusions.
+- Players may leave or join between games, including after GameOver but before the rematch starts.
+- Retain the host between games unless they leave. If they leave, transfer host to the earliest-joined connected player; if nobody is connected, the room remains hostless until an eligible player reconnects.
 
 ## 11. Implementation architecture
 
@@ -370,9 +370,11 @@ Use the existing Fishbowl multiplayer implementation as the platform reference, 
 - `wrangler.api.jsonc`: add a new Durable Object binding and migration without renaming or changing existing Fishbowl/Who Am I bindings.
 - `src/games/mafia/`: lobby, setup, role reveal, night action, discussion, results and rematch UI.
 - `src/games/mafia/narration/scripts.ts`: authored public narration phrases kept separate from game logic.
-- `src/games/mafia/narration/controller.ts`: host-device-only narration queue and playback adapter. Voice/TTS/recorded audio can be selected later.
-- `src/games/mafia/client.ts`: use the shared multiplayer client pattern or a Mafia-specific extension where host audio/reconnect lifecycle requires it.
-- `tests/mafia-engine.test.ts` and `tests/mafia.integration.mjs`: deterministic rules and multi-client WebSocket coverage.
+- `src/games/mafia/narration/controller.ts`: host-device-only speech playback adapter. The first implementation uses the browser SpeechSynthesis API; recorded audio and voice/language selection remain future work.
+- `src/games/mafia/client.ts`: uses the existing shared multiplayer client with the `mafia` API namespace. The room page supports auto-reconnect and a manual reconnect action.
+- `tests/mafia-engine.test.ts`: deterministic unit tests for role distribution, Mafia finalization, nullification, parity, target restrictions, Bomber, discussion majority, host continuity and rematches.
+- `tests/mafia.integration.mjs`: current initial WebSocket integration coverage for room creation/join, five clients, ready/start, private role assignments and role leakage.
+- `.github/workflows/ci.yml`: GitHub Actions verification for frontend/Worker typechecks, unit tests and production frontend build.
 
 ### State machine
 
