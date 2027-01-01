@@ -5,12 +5,15 @@ import * as who from './who-am-i.ts';
 import type { WhoRoom, WhoCommand, WhoSnapshot } from '../shared/who-am-i.ts';
 import { RoomServer, body, json, errorText } from './room-server.ts';
 import { MafiaRoom } from './mafia-room.ts';
+import * as mrWhite from './mr-white.ts';
+import type { MrWhiteRoom as RoomState, MrWhiteCommand, MrWhiteSnapshot } from '../shared/mr-white.ts';
 export { MafiaRoom };
 
 interface Env {
   ROOMS: DurableObjectNamespace<FishbowlRoom>;
   WHO_AM_I_ROOMS: DurableObjectNamespace<WhoAmIRoom>;
   MAFIA_ROOMS: DurableObjectNamespace<MafiaRoom>;
+  MR_WHITE_ROOMS: DurableObjectNamespace<MrWhiteRoom>;
   ALLOWED_ORIGINS: string;
 }
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -38,9 +41,9 @@ export default {
     if (!originAllowed(request, env)) return json({ error: 'Origin is not allowed.' }, 403);
     if (request.method === 'OPTIONS') return cors(new Response(null, { status: 204 }), request);
     try {
-      const create = url.pathname.match(/^\/api\/(fishbowl|who-am-i|mafia)\/rooms$/);
+      const create = url.pathname.match(/^\/api\/(fishbowl|who-am-i|mafia|mr-white)\/rooms$/);
       if (create && request.method === 'POST') {
-        const namespace = create[1] === 'who-am-i' ? env.WHO_AM_I_ROOMS : create[1] === 'mafia' ? env.MAFIA_ROOMS : env.ROOMS;
+        const namespace = create[1] === 'who-am-i' ? env.WHO_AM_I_ROOMS : create[1] === 'mafia' ? env.MAFIA_ROOMS : create[1] === 'mr-white' ? env.MR_WHITE_ROOMS : env.ROOMS;
         const payload = await body(request);
         for (let i = 0; i < 5; i++) {
           const code = roomCode();
@@ -49,10 +52,10 @@ export default {
         }
         return cors(json({ error: 'Could not allocate a room. Try again.' }, 503), request);
       }
-      const route = url.pathname.match(/^\/api\/(fishbowl|who-am-i|mafia)\/rooms\/([A-Z2-9]{6})\/(join|socket)$/);
+      const route = url.pathname.match(/^\/api\/(fishbowl|who-am-i|mafia|mr-white)\/rooms\/([A-Z2-9]{6})\/(join|socket)$/);
       if (route && ROOM_CODE.test(route[2])) {
         const action = route[3];
-        const namespace = route[1] === 'who-am-i' ? env.WHO_AM_I_ROOMS : route[1] === 'mafia' ? env.MAFIA_ROOMS : env.ROOMS;
+        const namespace = route[1] === 'who-am-i' ? env.WHO_AM_I_ROOMS : route[1] === 'mafia' ? env.MAFIA_ROOMS : route[1] === 'mr-white' ? env.MR_WHITE_ROOMS : env.ROOMS;
         if ((action === 'join' && request.method === 'POST') || (action === 'socket' && request.method === 'GET')) {
           const response = await namespace.getByName(route[2]).fetch(new Request('https://room.internal/' + action, request));
           return cors(response, request);
@@ -70,4 +73,8 @@ export class FishbowlRoom extends RoomServer<Env, Room, Command, Snapshot> {
 
 export class WhoAmIRoom extends RoomServer<Env, WhoRoom, WhoCommand, WhoSnapshot> {
   protected engine = who;
+}
+
+export class MrWhiteRoom extends RoomServer<Env, RoomState, MrWhiteCommand, MrWhiteSnapshot> {
+  protected engine = mrWhite;
 }

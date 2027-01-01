@@ -97,7 +97,7 @@ export function speakingOrder(players: readonly Player[], random: Random = Math.
   return [first.id, ...shuffle(eligible.filter((player) => player.id !== first.id), random).map((player) => player.id)];
 }
 
-function beginRound(session: GameSession, random: Random): GameSession {
+export function beginRound(session: GameSession, random: Random): GameSession {
   const order = speakingOrder(session.players, random);
   return { ...session, phase: 'speaking', round: session.round + 1, speakingOrder: order, speakerIndex: 0 };
 }
