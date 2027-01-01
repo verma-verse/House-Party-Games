@@ -25,6 +25,8 @@ export type CharacterRole =
   | 'SUICIDE_BOMBER';
 
 export type Faction = 'MAFIA' | 'TOWN' | 'INDEPENDENT';
+export type WinContribution = 'MAFIA' | 'NON_MAFIA';
+export type AbilityStatus = 'AVAILABLE' | 'USED' | 'NULLIFIED' | 'UNUSED' | 'INACTIVE';
 export type GamePhase = 'lobby' | 'night' | 'discussion' | 'game_over';
 export type NightStep = 'WITCH' | 'MAFIA' | 'DETECTIVE' | 'DOCTOR';
 export type StageStatus = 'active' | 'confirming' | 'inactive';
@@ -46,6 +48,12 @@ export interface Player {
   joinedAt: number;
   ready: boolean;
   role: CharacterRole | null;
+  /** Formal faction remains distinct from parity contribution; Witch and Bomber are Independent. */
+  faction: Faction | null;
+  /** How this player's living status contributes to the Town/Mafia parity calculation. */
+  winContribution: WinContribution | null;
+  /** Current/most recent ability state; reset for active night powers at each new night. */
+  abilityStatus: AbilityStatus;
   alive: boolean;
   /** Publicly true only after a Suicide Bomber has revealed themselves by detonating. */
   publiclyRevealed: boolean;
@@ -170,6 +178,8 @@ export interface Snapshot {
   night?: NightSnapshot;
   discussion?: DiscussionSnapshot;
   myRole?: CharacterRole;
+  myFaction?: Faction;
+  myAbilityStatus?: AbilityStatus;
   myInvestigationResult?: 'MAFIA' | 'NOT_MAFIA' | 'NULLIFIED';
   isHost: boolean;
   readyCount: number;
