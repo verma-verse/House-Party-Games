@@ -161,22 +161,25 @@ function livingRoleHolders(room: Room, role: CharacterRole): Player[] {
 
 function appendStageStart(room: Room, step: NightStep, now: number, random: () => number): void {
   if (!room.night) return;
-  room.night.step = step;
-  room.night.status = 'active';
-  room.night.stageStartedAt = now;
-  room.night.transitionAt = null;
-  emit(room, { type: 'ROLE_WAKE', role: step }, now);
-
   const role = step === 'MAFIA' ? 'MAFIA' : step;
-  if (livingRoleHolders(room, role).length === 0) {
-    const range = INACTIVE_ROLE_DELAY_MAX_MS - INACTIVE_ROLE_DELAY_MIN_MS;
-    const delay = INACTIVE_ROLE_DELAY_MIN_MS + Math.floor(random() * (range + 1));
-    room.night.status = 'inactive';
-    room.night.deadline = null;
-    room.night.transitionAt = now + delay;
+
+  // A role is part of this game's script when it was assigned at setup, even if
+  // every holder has since been eliminated. Never announce a role not in the roster.
+  if (!room.players.some(player => player.role === role)) {
+    const order = stageOrder();
+    const next = order[order.indexOf(step) + 1];
+    if (next) appendStageStart(room, next, now, random);
+    else resolveNight(room, now, random);
     return;
   }
-  room.night.deadline = now + room.settings.nightActionSeconds * 1000;
+
+  room.night.step = step;
+  room.night.status = 'announcing';
+  room.night.stageStartedAt = now;
+  room.night.deadline = null;
+  room.night.transitionAt = null;
+  emit(room, { type: 'ROLE_WAKE', role: step }, now);
+  room.night.wakeEventId = room.nextEventId - 1;
 }
 
 function beginNight(room: Room, now: number, random: () => number): void {
@@ -189,8 +192,9 @@ function beginNight(room: Room, now: number, random: () => number): void {
   room.night = {
     number: room.nightNumber,
     step: 'WITCH',
-    status: 'active',
+    status: 'announcing',
     stageStartedAt: now,
+    wakeEventId: 0,
     deadline: null,
     transitionAt: null,
     mafiaVotes: {},
@@ -259,15 +263,11 @@ function resolveNight(room: Room, now: number, random: () => number): void {
   const doctorWasSpelled = witchTarget?.role === 'DOCTOR';
 
   const detective = livingRoleHolders(room, 'DETECTIVE')[0];
+  // A submitted investigation has already been evaluated and delivered privately.
+  // Keep this fallback for a Detective who was spelled but did not submit a target.
   if (detectiveWasSpelled && detective) {
     detective.abilityStatus = 'NULLIFIED';
     detective.investigationResult = 'NULLIFIED';
-  } else if (night.detectiveTargetId && detective) {
-    const target = room.players.find(p => p.id === night.detectiveTargetId);
-    if (target) {
-      detective.abilityStatus = 'USED';
-      detective.investigationResult = target.role === 'MAFIA' ? 'MAFIA' : 'NOT_MAFIA';
-    }
   }
 
   if (mafiaWasSpelled) {
@@ -414,6 +414,28 @@ export function applyCommand(
       requireRule(playerId === room.hostId && room.phase === 'lobby', 'Only the host can start the game.');
       startGame(room, now, online, random);
       break;
+    case 'NARRATION_COMPLETE': {
+      requireRule(playerId === room.hostId, 'Only the host can confirm role narration.');
+      requireRule(
+        room.phase === 'night'
+          && room.night?.status === 'announcing'
+          && room.night.wakeEventId === command.eventId,
+        'There is no matching role wake-up narration to complete.',
+      );
+      const role = room.night.step === 'MAFIA' ? 'MAFIA' : room.night.step;
+      if (livingRoleHolders(room, role).length === 0) {
+        const range = INACTIVE_ROLE_DELAY_MAX_MS - INACTIVE_ROLE_DELAY_MIN_MS;
+        const delay = INACTIVE_ROLE_DELAY_MIN_MS + Math.floor(random() * (range + 1));
+        room.night.status = 'inactive';
+        room.night.deadline = null;
+        room.night.transitionAt = now + delay;
+      } else {
+        room.night.status = 'active';
+        room.night.deadline = now + room.settings.nightActionSeconds * 1000;
+        room.night.transitionAt = null;
+      }
+      break;
+    }
     case 'NIGHT_ACTION': {
       requireRule(room.phase === 'night' && room.night?.status === 'active', 'There is no active night action.');
       requireRule(room.night.deadline !== null && now < room.night.deadline, 'The night action window has expired.');
@@ -429,6 +451,12 @@ export function applyCommand(
       } else if (step === 'DETECTIVE') {
         room.night.detectiveTargetId = target.id;
         room.previousTargets.DETECTIVE = target.id;
+        if (room.night.witchTargetId === playerId) {
+          player.abilityStatus = 'NULLIFIED';
+          player.investigationResult = 'NULLIFIED';
+        } else {
+          player.investigationResult = target.role === 'MAFIA' ? 'MAFIA' : 'NOT_MAFIA';
+        }
       } else if (step === 'DOCTOR') {
         room.night.doctorTargetId = target.id;
         room.previousTargets.DOCTOR = target.id;
@@ -652,6 +680,7 @@ export function project(room: Room, self: string, online: Set<string>, now: numb
       step: room.night.step,
       status: room.night.status,
       stageStartedAt: room.night.stageStartedAt,
+      wakeEventId: room.night.wakeEventId,
       deadline: room.night.deadline,
       transitionAt: room.night.transitionAt,
       ...(isMafia && room.night.step === 'MAFIA' ? {
