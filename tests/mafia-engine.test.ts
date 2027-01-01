@@ -211,6 +211,26 @@ test('night order applies Witch nullification to Mafia, while Detective self-res
   assert.equal(room.phase, 'discussion');
 });
 
+test('spelling a Villager does not cancel Doctor protection applied to that Villager', () => {
+  const { room, online } = makeRoom(7, { ...DEFAULT_SETTINGS, includeWitch: true });
+  setRoles(room, ['MAFIA', 'WITCH', 'DETECTIVE', 'DOCTOR', 'VILLAGER', 'VILLAGER', 'VILLAGER']);
+  setNight(room, 'WITCH', 100, 60_000);
+  const [mafia, witch, detective, doctor, , , victim] = room.players;
+
+  applyCommand(room, witch.id, { type: 'NIGHT_ACTION', targetId: victim.id }, 200, online);
+  advanceClock(room, 3_200, online, fixedRandom);
+  applyCommand(room, mafia.id, { type: 'MAFIA_VOTE', targetId: victim.id }, 3_300, online);
+  applyCommand(room, mafia.id, { type: 'FINALIZE_KILL' }, 3_301, online);
+  advanceClock(room, 6_301, online, fixedRandom);
+  applyCommand(room, detective.id, { type: 'NIGHT_ACTION', targetId: mafia.id }, 6_400, online);
+  advanceClock(room, 9_400, online, fixedRandom);
+  applyCommand(room, doctor.id, { type: 'NIGHT_ACTION', targetId: victim.id }, 9_500, online);
+  advanceClock(room, 12_500, online, fixedRandom);
+
+  assert.equal(victim.alive, true, 'Witch affects the target role only; Doctor protection still resolves');
+  assert.equal(doctor.abilityStatus, 'USED');
+});
+
 test('Witch spelling Doctor silently disables protection', () => {
   const { room, online } = makeRoom(5, { ...DEFAULT_SETTINGS, includeWitch: true });
   setRoles(room, ['MAFIA', 'WITCH', 'DETECTIVE', 'DOCTOR', 'VILLAGER']);
