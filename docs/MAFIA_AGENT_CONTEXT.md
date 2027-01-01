@@ -216,46 +216,67 @@ Implementation interpretation to revisit if playtesting reveals a problem: no qu
 
 ## 5. Agreed night sequence and action timing
 
-The God calls these roles every night, in this exact order, irrespective of whether the role exists or has living holders:
+The night sequence is based on the roles configured in the game's assigned roster, in this order:
 
-1. Witch
-2. Mafia
-3. Detective
-4. Doctor
+1. Witch — only when a Witch was included in this game.
+2. Mafia — always included.
+3. Detective — always included.
+4. Doctor — always included.
+
+A configured role is still announced even when every holder has been eliminated. A role that was never configured is skipped completely: no wake-up cue, no sleep cue and no inactive-role delay. Role existence is determined from the complete assigned roster, not the living-player set; action eligibility is determined from living eligible holders.
 
 Suicide Bomber is not part of the night sequence.
 
 The narrator should announce:
 - Everyone close their eyes / go to sleep.
-- Each role wake-up and action instruction.
-- The role go-to-sleep instruction after action completion.
+- Each configured role's wake-up and action instruction.
+- The role go-to-sleep instruction after the action or inactive-role transition completes.
 - Everyone wake up / morning.
 - Public night outcome.
 
+### Wake-up narration handshake and active role window
+
+The Night action duration is configured once in game settings but applied separately to each active role operation. It is a hard server-authoritative deadline, and it does not begin when the engine emits the wake-up event.
+
+For every configured role stage:
+1. The engine enters an `announcing` state and emits that role's public `ROLE_WAKE` event. No action is accepted and no action/transition countdown is running yet.
+2. The host device plays the authored wake-up prompt. When browser speech synthesis reports that the utterance has finished (`onend`), the host sends `NARRATION_COMPLETE` with the exact wake event ID.
+3. The server accepts that acknowledgement only from the current host and only for the current role's pending wake event.
+4. If at least one living eligible holder exists, the server changes the stage to `active` and starts the full configured Night action duration from the acknowledgement time.
+5. If the role was configured but all holders are eliminated, the server starts the random 5–15 second inactive-role transition only after the wake-up prompt completes. No action is accepted.
+6. After a valid Witch, Detective or Doctor action, the existing 3-second confirmation interval runs. Mafia uses the full configured action window for discussion, voting and manual finalization. When a stage ends, the role sleep event is narrated before the next role's wake-up prompt; the next role's clock waits for that next prompt to finish.
+
+The host can explicitly choose **Continue without narration** if speech playback is unavailable or must be skipped. This uses the same host-only, event-ID-checked server acknowledgement. If the host disconnects or hands over control while a wake-up is pending, the stage remains paused until the current host completes or skips that prompt.
+
 ### Active role window
 
-The Night action duration is configured once in the game settings but applied separately to each active role operation. It is a hard deadline.
-
-- A living eligible role holder gets the configured action window.
+- A living eligible role holder gets the full configured action window, measured from completion of the role's wake-up narration.
 - No valid submitted action before the deadline means that ability does not take effect that night.
 - For Witch, Detective and Doctor, a valid submitted action causes a 3-second confirmation interval before the go-to-sleep narration and next role.
 - For Mafia, the full configured window is used for private team discussion, voting and manual finalization. It does not end early merely because all Mafia members have voted.
 - Mafia must have a unique plurality and a living Mafia member must press Finalize Kill before the deadline. A tie, no votes, or an unfinalized plurality at timeout produces no kill.
-- A successful Mafia finalization waits 3 seconds, narrates that Mafia should go to sleep, and advances to Detective.
+- A successful Mafia finalization waits 3 seconds, narrates that Mafia should go to sleep, and advances to Detective after the next wake-up narration has completed.
 
-### Absent or eliminated role
+### Configured but eliminated role
 
-God still calls the character. If the role is not in the game or all holders of the role are eliminated:
+God still calls the character if that role was included in the assigned roster. After the wake-up prompt completes:
 - Do not grant a full action window.
 - Use a random transition delay of 5–15 seconds.
 - Do not accept an action during this delay.
-- Continue to the next role.
+- Continue to the next configured role.
 
-The random delay is an intentional pacing/narration feature. The server must be authoritative about the transition; clients only display it.
+A role that was not included in the roster is skipped immediately with no public call and no delay. The server remains authoritative about each transition; clients only display it.
 
-### Night action resolution
+### Night action resolution and Detective feedback
 
-Collect actions during the ordered turns and resolve night outcomes deterministically. Apply Witch's spell so the targeted ability is suppressed for that night. The public morning announcement must not disclose private role details or private investigation results.
+Collect actions during the ordered turns and resolve night outcomes deterministically. Apply Witch's spell so the targeted ability is suppressed for that night.
+
+When the Detective submits a target, the server immediately evaluates the target and privately updates the Detective's own snapshot with exactly one of:
+- `MAFIA`
+- `NOT_MAFIA`
+- `NULLIFIED` (with private nullification feedback when Witch targeted Detective).
+
+The result is available before the Doctor's turn and before end-of-night resolution. It is never emitted as a public event and is never spoken by narration. The existing end-of-night nullification handling remains a fallback for a Detective who was spelled but did not submit a target. The public morning announcement must not disclose private role details or investigation results.
 
 ## 6. Optional consecutive-night target restriction
 
@@ -323,7 +344,8 @@ The consecutive-night target restriction is another configurable pre-game settin
 - The MVP is for players physically together.
 - No public narration may reveal role identity, private actions or Detective results, except that the Suicide Bomber voluntarily reveals their own role when announcing a detonation.
 - At game end, reveal every player's role. Other eliminated players' roles remain hidden until the game ends.
-- The Detective's nullification/investigation feedback is private UI, not spoken.
+- The Detective's nullification/investigation feedback is private UI, not spoken. A valid Detective selection is evaluated immediately and appears only in that Detective's own snapshot.
+- The host's role timer starts only after the host device finishes speaking the matching wake-up prompt and sends the event-ID-checked completion acknowledgement. If speech is unavailable, the host may explicitly continue without narration.
 - Mafia and Doctor are not told when their abilities are nullified; their actions simply fail.
 - The Suicide Bomber's own role is publicly revealed at detonation because they announce themselves; the target's role remains secret.
 - Suicide Bomber's detonation is announced by the player, not spoken by the app.
@@ -382,7 +404,7 @@ The implemented high-level phases are:
 
 `LOBBY -> NIGHT -> DISCUSSION -> GAME_OVER`
 
-The current night sub-state tracks the ordered step `WITCH -> MAFIA -> DETECTIVE -> DOCTOR`, with an active deadline, a 3-second confirmation interval, or a 5–15-second inactive-role transition. After discussion resolution, transition to `GAME_OVER` if a team has won; otherwise begin the next `NIGHT`. A completed game can transition to `LOBBY` for a rematch within the same room code with a fresh game ID.
+The night sub-state iterates the configured roles in the order `WITCH -> MAFIA -> DETECTIVE -> DOCTOR`. A role omitted from the assigned roster is skipped without narration or delay. Each configured role enters `ANNOUNCING`; the current host must acknowledge completion of that role's wake-up narration before the engine starts the role's action deadline or its 5–15-second inactive-role transition. A valid Witch, Mafia, Detective or Doctor stage then uses its action window/confirmation behavior as configured. After discussion resolution, transition to `GAME_OVER` if a team has won; otherwise begin the next `NIGHT`. A completed game can transition to `LOBBY` for a rematch within the same room code with a fresh game ID.
 
 There is no separate voting phase. Discussion and town voting are concurrent. Host's Proceed to next round command closes discussion and resolves votes.
 
@@ -395,6 +417,7 @@ A tied top vote or no votes keeps finalization unavailable. Timeout without manu
 ### Server authority, projection and time
 
 - Server owns the canonical game state, random role assignment, all timers, action deadlines, vote resolution, target restrictions and victory checks.
+- The host's `NARRATION_COMPLETE` command is accepted only for the current pending `ROLE_WAKE` event ID. It starts the configured active-role deadline or the inactive-role delay; clients never start these timers locally.
 - Timers must survive Worker restarts using Durable Object storage and alarms; client clocks are presentation-only and derive from server timestamps.
 - Public snapshots, player-private snapshots and host controls are separate projections. The host must not receive full secret state simply because they are host.
 - Only the current host device plays public narration. New host must explicitly enable audio after a handover.
@@ -404,7 +427,8 @@ A tied top vote or no votes keeps finalization unavailable. Timeout without manu
 
 Use a separate scripts file and controller:
 - Structured engine events drive narration; scripts never decide game outcomes.
-- Public scripts cover night start, role wake/sleep cues, morning, discussion start and discussion warning.
+- Public scripts cover night start, configured-role wake/sleep cues, morning, discussion start and discussion warning.
+- The host-only narration controller resolves each speech event when playback ends. A completed `ROLE_WAKE` is acknowledged to the server with its event ID; a cancelled/failed utterance is not acknowledged. The host may use the explicit continue-without-narration control as a fallback.
 - Private results (Detective investigation/nullification, role cards and private actions) are never passed to the public narrator.
 - Only the host device owns an active public playback queue. Host handover invalidates the former speaker and requires the new host to opt in/enable audio.
 - Suicide Bomber announces their own detonation verbally; the app does not speak a detonation announcement.
