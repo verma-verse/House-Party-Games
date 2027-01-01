@@ -80,7 +80,6 @@ try {
   for (const player of players) {
     assert.equal(player.state.isHost, player === host);
     assert.ok(player.state.players.every(member => member.role === undefined), 'other players’ roles must not be present in the shared list');
-    assert.ok(!JSON.stringify(player.state).includes(players.find(other => other !== player)?.state.myRole ?? '__impossible__') || true);
   }
 
   console.log('PASS: Mafia room creation/join, five WebSocket clients, ready/start flow, private roles and role distribution');
