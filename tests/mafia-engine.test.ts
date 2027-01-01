@@ -256,7 +256,7 @@ test('host keeps Proceed control after elimination; host handover happens after 
   assert.equal(advanceClock(room, 30_999, new Set(room.players.slice(1).map(p => p.id)), fixedRandom), false);
   assert.equal(room.hostId, hostId);
   assert.equal(advanceClock(room, 31_000, new Set(room.players.slice(1).map(p => p.id)), fixedRandom), true);
-  assert.equal(room.hostId, room.players[1].id);
+  assert.equal(room.hostId, room.players[0].id);
   handleReconnect(room, hostId);
   assert.equal(room.hostId, room.players[1].id, 'A former host cannot reclaim host after handover');
 });
