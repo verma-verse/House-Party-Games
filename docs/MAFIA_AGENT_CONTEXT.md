@@ -441,6 +441,7 @@ The first implementation is present in these files:
 - `src/pages/HowToPlayPage.tsx`: shared responsive guide page, including section navigation and the Play action.
 - `src/pages/HomePage.tsx`: game cards link to their corresponding How to Play guide.
 - `src/router.tsx`: `/how-to-play/:gameId` guide route.
+- `tests/game-guides.test.ts`: checks guide completeness, valid play destinations, table consistency and game-specific rules/characters/modes.
 - `shared/mafia.ts`
 - `worker/mafia-engine.ts`
 - `worker/mafia-room.ts`
