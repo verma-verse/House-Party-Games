@@ -57,6 +57,18 @@ function setNight(room: Room, step: NightStep, now = 100, deadline = 10_000) {
   room.discussion = undefined;
 }
 
+function acknowledgeWake(room: Room, online: Set<string>, now: number) {
+  if (room.night?.status !== 'announcing') return;
+  applyCommand(
+    room,
+    room.hostId,
+    { type: 'NARRATION_COMPLETE', eventId: room.night.wakeEventId },
+    now,
+    online,
+    fixedRandom,
+  );
+}
+
 test('role configuration enforces player count, optional-role minimums and one Villager', () => {
   assert.doesNotThrow(() => validateSettings({ ...DEFAULT_SETTINGS, mafiaCount: 1 }, 5));
   assert.doesNotThrow(() => validateSettings({ ...DEFAULT_SETTINGS, nightActionSeconds: 10.5, discussionMinutes: 1.25 }, 8));
@@ -253,15 +265,18 @@ test('night order applies Witch nullification to Mafia, while Detective self-res
   applyCommand(room, witch.id, { type: 'NIGHT_ACTION', targetId: mafia.id }, 200, online);
   advanceClock(room, 3_200, online, fixedRandom);
   assert.equal(room.night?.step, 'MAFIA');
+  acknowledgeWake(room, online, 3_200);
 
   applyCommand(room, mafia.id, { type: 'MAFIA_VOTE', targetId: villager.id }, 3_300, online);
   applyCommand(room, mafia.id, { type: 'FINALIZE_KILL' }, 3_301, online);
   advanceClock(room, 6_301, online, fixedRandom);
   assert.equal(room.night?.step, 'DETECTIVE');
+  acknowledgeWake(room, online, 6_301);
 
   applyCommand(room, detective.id, { type: 'NIGHT_ACTION', targetId: detective.id }, 6_400, online);
   advanceClock(room, 9_400, online, fixedRandom);
   assert.equal(room.night?.step, 'DOCTOR');
+  acknowledgeWake(room, online, 9_400);
 
   applyCommand(room, doctor.id, { type: 'NIGHT_ACTION', targetId: villager.id }, 9_500, online);
   advanceClock(room, 12_500, online, fixedRandom);
@@ -285,9 +300,11 @@ test('spelling a Villager does not cancel Doctor protection applied to that Vill
 
   applyCommand(room, witch.id, { type: 'NIGHT_ACTION', targetId: victim.id }, 200, online);
   advanceClock(room, 3_200, online, fixedRandom);
+  acknowledgeWake(room, online, 3_200);
   applyCommand(room, mafia.id, { type: 'MAFIA_VOTE', targetId: victim.id }, 3_300, online);
   applyCommand(room, mafia.id, { type: 'FINALIZE_KILL' }, 3_301, online);
   advanceClock(room, 6_301, online, fixedRandom);
+  acknowledgeWake(room, online, 6_301);
   applyCommand(room, detective.id, { type: 'NIGHT_ACTION', targetId: mafia.id }, 6_400, online);
   advanceClock(room, 9_400, online, fixedRandom);
   applyCommand(room, doctor.id, { type: 'NIGHT_ACTION', targetId: victim.id }, 9_500, online);
@@ -305,11 +322,14 @@ test('Witch spelling Doctor silently disables protection', () => {
 
   applyCommand(room, witch.id, { type: 'NIGHT_ACTION', targetId: doctor.id }, 200, online);
   advanceClock(room, 3_200, online, fixedRandom);
+  acknowledgeWake(room, online, 3_200);
   applyCommand(room, mafia.id, { type: 'MAFIA_VOTE', targetId: villager.id }, 3_300, online);
   applyCommand(room, mafia.id, { type: 'FINALIZE_KILL' }, 3_301, online);
   advanceClock(room, 6_301, online, fixedRandom);
+  acknowledgeWake(room, online, 6_301);
   applyCommand(room, detective.id, { type: 'NIGHT_ACTION', targetId: mafia.id }, 6_400, online);
   advanceClock(room, 9_400, online, fixedRandom);
+  acknowledgeWake(room, online, 9_400);
   applyCommand(room, doctor.id, { type: 'NIGHT_ACTION', targetId: villager.id }, 9_500, online);
   advanceClock(room, 12_500, online, fixedRandom);
 
