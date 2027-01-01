@@ -2,7 +2,7 @@
 
 > **Purpose:** Handoff context for future agents and developers working on the Mafia game in House Party Games. Read this before proposing or changing implementation.
 >
-> **Current status:** The first application implementation is committed. GitHub Actions verification passed on commit `40bf4107e8308e80afdf71247aa5768bab4827da`: frontend and Worker typechecks, all 55 unit tests, and the Vite production build. The separate live Worker/WebSocket integration test has not yet been run, and the application has not been deployed or manually playtested. Do not describe it as production-ready.
+> **Current status:** The first application implementation is committed and verified by GitHub Actions on commit `c67a9f2eafcd4b8b271839b132e2b0c8c9e6d6a9` ([run #53116565673](https://github.com/verma-verse/House-Party-Games/actions/runs/53116565673)): frontend and Worker typechecks passed, all 55 unit tests passed, the five-client local Worker/WebSocket integration test passed, and the Vite production build passed. The game has not yet been deployed or manually playtested across real devices. Do not describe it as production-ready.
 
 ## 1. Project and repository
 
@@ -424,15 +424,16 @@ The first implementation is present in these files:
 - `tests/mafia.integration.mjs`
 
 Verification status:
-- Passed on commit `40bf4107e8308e80afdf71247aa5768bab4827da` (GitHub Actions run [#53116438311](https://github.com/verma-verse/House-Party-Games/actions/runs/53116438311)):
+- Passed on commit `c67a9f2eafcd4b8b271839b132e2b0c8c9e6d6a9` (GitHub Actions run [#53116565673](https://github.com/verma-verse/House-Party-Games/actions/runs/53116565673)):
   - `npm run typecheck` — passed.
   - `npm run typecheck:worker` — passed.
   - `npm test` — 55 passed, 0 failed.
+  - `npm run test:integration:mafia` — passed against a local Wrangler Worker using five WebSocket clients; verifies room creation/join, lobby readiness, start, role distribution and role privacy.
   - `npm run build` — passed.
-- Not yet run: start the API with `npm run dev:worker`, then run `npm run test:integration:mafia` to exercise the room through live WebSockets.
-- CI's `npm ci` reported 3 high-severity dependency audit findings. Review them separately; do not run `npm audit fix --force` as part of Mafia work without checking the upgrade impact.
+- Still needed: manual multi-device playtesting and a deployment/staging smoke test. The current integration test covers only the initial lobby/start path, not every night/discussion/Bomber/host-handover scenario.
+- CI's `npm ci` reported 3 high-severity dependency audit findings, and the Node runtime emitted a `url.parse()` deprecation warning from the toolchain. Review both separately; do not run `npm audit fix --force` without checking the upgrade impact.
 
-The successful workflow verifies compilation, unit tests and the frontend build only. It does not prove deployed Durable Object behavior or a complete real-device game.
+These results verify the current build and initial room workflow. They do not prove production deployment, cross-device audio behavior or a complete real-world game.
 
 ### Deployment constraints
 
