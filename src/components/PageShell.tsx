@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
-export function PageShell({ children, onEndGame, storageOkay = true, deviceLabel = 'On this device only' }: {
+export function PageShell({ children, onEndGame, storageOkay = true, deviceLabel }: {
   children: ReactNode;
   onEndGame?: () => void;
   storageOkay?: boolean;
@@ -13,9 +13,9 @@ export function PageShell({ children, onEndGame, storageOkay = true, deviceLabel
         <Link to="/" className="text-2xl font-extrabold tracking-tighter">houseparty<span className="text-coral">.</span></Link>
         {onEndGame ? (
           <button type="button" onClick={onEndGame} className="rounded-xl border border-[#ddbfb6] bg-white px-3 py-2 text-sm font-bold text-[#8b3d29] hover:bg-[#fbeddc]">End game</button>
-        ) : (
+        ) : deviceLabel ? (
           <span className="text-xs text-moss-muted">{deviceLabel}</span>
-        )}
+        ) : null}
       </header>
       <main className="mx-auto max-w-6xl px-5 py-8 pb-12 sm:px-8 sm:py-12">
         {!storageOkay && <p role="status" className="mx-auto mb-5 max-w-2xl rounded-xl border border-[#e4caaa] bg-[#fbeddc] p-3 text-sm text-[#7f3a28]">Browser storage is unavailable. Changes may be lost if you refresh.</p>}
