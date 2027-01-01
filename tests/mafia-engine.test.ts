@@ -335,7 +335,7 @@ test('host leaving between games transfers to earliest connected player or first
   online.delete(oldHost);
   applyCommand(room, oldHost, { type: 'LEAVE' }, 100, online);
   assert.equal(room.players.some(player => player.id === oldHost), false);
-  assert.equal(room.hostId, room.players[1].id);
+  assert.equal(room.hostId, room.players[0].id);
 
   const timedOut = makeRoom(5);
   const timedOutHost = timedOut.room.hostId;
