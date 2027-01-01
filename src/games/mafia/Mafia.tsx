@@ -554,13 +554,13 @@ function GameOver({ state, send, disabled }: { state: Snapshot; send: (command: 
       <div className="text-center">
         <p className="text-xs font-bold uppercase tracking-wide text-moss-muted">Game over</p>
         <h2 className="mt-2 text-4xl font-extrabold">{state.winner === 'TOWN' ? 'Town wins!' : 'Mafia wins!'}</h2>
-        <p className="mt-2 text-sm text-moss-muted">Every player's character is now revealed.</p>
+        <p className="mt-2 text-sm text-moss-muted">Characters from the completed game are revealed. Anyone joining now receives a character in the next game.</p>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         {state.players.map(player => (
           <div key={player.id} className="flex items-center justify-between gap-2 rounded-xl bg-paper px-4 py-3">
             <span className="font-semibold">{player.name}</span>
-            <strong className="text-sm">{player.role ? roleLabels[player.role] : 'Unknown'}</strong>
+            <strong className="text-sm">{player.role ? roleLabels[player.role] : 'Next game'}</strong>
           </div>
         ))}
       </div>
