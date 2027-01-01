@@ -48,6 +48,7 @@ function setNight(room: Room, step: NightStep, now = 100, deadline = 10_000) {
     step,
     status: 'active',
     stageStartedAt: now,
+    wakeEventId: 0,
     deadline,
     transitionAt: null,
     mafiaVotes: {},
@@ -87,6 +88,71 @@ test('start assigns exactly the configured roles and leaves at least one Village
   assert.ok(villagers.every(player => player.abilityStatus === 'INACTIVE'));
   assert.ok(room.players.filter(player => player.role !== 'VILLAGER').every(player => player.abilityStatus === 'AVAILABLE'));
   assert.equal(room.phase, 'night');
+});
+
+test('a role action clock starts only after the host acknowledges the completed wake-up narration', () => {
+  const { room, online } = makeRoom(5);
+  applyCommand(room, room.hostId, { type: 'START' }, 20, online, fixedRandom);
+
+  assert.equal(room.night?.step, 'MAFIA', 'Witch is skipped because it was not configured');
+  assert.equal(room.night?.status, 'announcing');
+  assert.equal(room.night?.deadline, null, 'the action clock is not running during narration');
+  const wakeEventId = room.night!.wakeEventId;
+  assert.equal(room.publicEvents.some(event => event.type === 'ROLE_WAKE' && event.role === 'WITCH'), false);
+
+  assert.throws(
+    () => applyCommand(room, room.players[1].id, { type: 'NARRATION_COMPLETE', eventId: wakeEventId }, 100, online),
+    /Only the host/,
+  );
+  applyCommand(room, room.hostId, { type: 'NARRATION_COMPLETE', eventId: wakeEventId }, 100, online);
+
+  assert.equal(room.night?.status, 'active');
+  assert.equal(room.night?.deadline, 30_100, 'the full configured 30-second window starts at narration completion');
+});
+
+test('an eliminated but configured role is still announced, then uses the inactive-role delay', () => {
+  const { room, online } = makeRoom(7, { ...DEFAULT_SETTINGS, includeWitch: true });
+  setRoles(room, ['MAFIA', 'WITCH', 'DETECTIVE', 'DOCTOR', 'VILLAGER', 'VILLAGER', 'VILLAGER']);
+  const witch = room.players.find(player => player.role === 'WITCH')!;
+  witch.alive = false;
+  room.phase = 'discussion';
+  room.discussion = { startedAt: 50, warningDeadline: 100_000, warningSent: false, votes: {}, bomberUsed: false };
+
+  applyCommand(room, room.hostId, { type: 'PROCEED' }, 500, online, fixedRandom);
+
+  assert.equal(room.night?.step, 'WITCH');
+  assert.equal(room.night?.status, 'announcing');
+  const wake = room.publicEvents.find(event => event.type === 'ROLE_WAKE' && event.role === 'WITCH');
+  assert.ok(wake, 'configured roles remain in the script even after elimination');
+
+  applyCommand(room, room.hostId, { type: 'NARRATION_COMPLETE', eventId: wake.id }, 800, online, fixedRandom);
+  assert.equal(room.night?.status, 'inactive');
+  assert.equal(room.night?.deadline, null);
+  assert.ok(room.night!.transitionAt! > 800, 'the inactive delay begins after the wake-up prompt finishes');
+  assert.ok(room.night!.transitionAt! <= 800 + 15_000);
+});
+
+test('Detective feedback is privately available immediately after target selection, including Witch nullification', () => {
+  const { room, online } = makeRoom(5);
+  setRoles(room, ['MAFIA', 'DOCTOR', 'DETECTIVE', 'VILLAGER', 'VILLAGER']);
+  setNight(room, 'DETECTIVE');
+  const [mafia, , detective] = room.players;
+
+  applyCommand(room, detective.id, { type: 'NIGHT_ACTION', targetId: mafia.id }, 200, online);
+  assert.equal(room.night?.step, 'DETECTIVE', 'the night has not yet advanced to Doctor');
+  assert.equal(detective.investigationResult, 'MAFIA');
+  assert.equal(project(room, detective.id, online, 201).myInvestigationResult, 'MAFIA');
+  assert.equal(project(room, mafia.id, online, 201).myInvestigationResult, undefined);
+
+  const nullified = makeRoom(5);
+  setRoles(nullified.room, ['MAFIA', 'DOCTOR', 'DETECTIVE', 'VILLAGER', 'VILLAGER']);
+  setNight(nullified.room, 'DETECTIVE');
+  const [nullifiedMafia, , nullifiedDetective] = nullified.room.players;
+  nullified.room.night!.witchTargetId = nullifiedDetective.id;
+  applyCommand(nullified.room, nullifiedDetective.id, { type: 'NIGHT_ACTION', targetId: nullifiedMafia.id }, 200, nullified.online);
+  assert.equal(nullifiedDetective.investigationResult, 'NULLIFIED');
+  assert.equal(project(nullified.room, nullifiedDetective.id, nullified.online, 201).myInvestigationResult, 'NULLIFIED');
+  assert.equal(project(nullified.room, nullifiedMafia.id, nullified.online, 201).myInvestigationResult, undefined);
 });
 
 test('Witch and Bomber remain Independent while counting as non-Mafia for parity', () => {
