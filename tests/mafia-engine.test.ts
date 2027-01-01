@@ -76,6 +76,15 @@ test('start assigns exactly the configured roles and leaves at least one Village
   assert.equal(count('WITCH'), 1);
   assert.equal(count('SUICIDE_BOMBER'), 1);
   assert.equal(count('VILLAGER'), 2);
+  const witch = room.players.find(player => player.role === 'WITCH')!;
+  const bomber = room.players.find(player => player.role === 'SUICIDE_BOMBER')!;
+  const villagers = room.players.filter(player => player.role === 'VILLAGER');
+  assert.equal(witch.faction, 'INDEPENDENT');
+  assert.equal(witch.winContribution, 'NON_MAFIA');
+  assert.equal(bomber.faction, 'INDEPENDENT');
+  assert.equal(bomber.winContribution, 'NON_MAFIA');
+  assert.ok(villagers.every(player => player.abilityStatus === 'INACTIVE'));
+  assert.ok(room.players.filter(player => player.role !== 'VILLAGER').every(player => player.abilityStatus === 'AVAILABLE'));
   assert.equal(room.phase, 'night');
 });
 
@@ -145,6 +154,7 @@ test('Mafia plurality does not auto-finalize at timeout', () => {
   assert.equal(room.night?.mafiaFinalized, false);
   assert.equal(room.night?.mafiaTargetId, undefined);
   assert.equal(room.previousTargets.MAFIA, undefined);
+  assert.equal(mafia.abilityStatus, 'UNUSED');
 });
 
 test('night order applies Witch nullification to Mafia, while Detective self-result is Not Mafia', () => {
@@ -171,6 +181,10 @@ test('night order applies Witch nullification to Mafia, while Detective self-res
 
   assert.equal(villager.alive, true, 'Witch spelling Mafia suppresses the whole team's kill');
   assert.equal(detective.investigationResult, 'NOT_MAFIA');
+  assert.equal(witch.abilityStatus, 'USED');
+  assert.equal(mafia.abilityStatus, 'NULLIFIED');
+  assert.equal(detective.abilityStatus, 'USED');
+  assert.equal(doctor.abilityStatus, 'USED');
   assert.equal(project(room, detective.id, online, 12_501).myInvestigationResult, 'NOT_MAFIA');
   assert.equal(project(room, doctor.id, online, 12_501).myInvestigationResult, undefined);
   assert.equal(room.phase, 'discussion');
