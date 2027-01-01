@@ -2,7 +2,7 @@
 
 > **Purpose:** Handoff context for future agents and developers working on the Mafia game in House Party Games. Read this before proposing or changing implementation.
 >
-> **Current status:** Requirements and architecture are being designed. The Mafia game has not been implemented. This context file and the player rulebook are documentation artifacts; they do not imply that the game is playable.
+> **Current status:** Core requirements are sufficiently defined to begin implementation. Build the deterministic engine and tests first, then the Durable Object/WebSocket room and player UI. Product details explicitly listed as open remain configurable or isolated; do not silently change agreed rules.
 
 ## 1. Project and repository
 
@@ -59,8 +59,10 @@ There is no human God. The backend controls game truth, role assignments, legal 
 
 The room creator is a normal player, not a privileged moderator. The host has only the agreed room/round controls:
 - Configure game settings and timers before the game, using choices agreed by the group offline.
-- Start the game after the required approvals.
+- Start the game once all players in the room are ready.
 - Press Proceed to next round to close discussion and resolve the votes.
+- The host retains these controls after being eliminated.
+- The host does not receive any private game information by being host.
 
 The host must not gain access to private roles, night choices or investigation results by virtue of being host.
 
@@ -130,14 +132,28 @@ The role configuration is entered by the host before the game. There is no role-
 - Missing Mafia votes are ignored; only votes submitted before the Mafia action stage closes are counted.
 - If two or more targets tie for the highest number of submitted Mafia votes, Mafia makes no kill that night.
 - If there is no submitted Mafia vote, there is no target and no kill.
-- If all living Mafia members submit before the hard deadline, the Mafia stage completes early, waits 3 seconds, then narrates "Mafia, go to sleep" and advances.
-- If the Mafia action deadline expires before all living Mafia members submit, use the submitted votes only and resolve plurality from those votes.
-- A unique Mafia target is recorded for the optional consecutive-night target restriction even when Witch nullifies the Mafia kill. If there is a top-vote tie or no submitted votes, no unique target is recorded.
-- Boss Mafia and its tie-breaking power are future scope.
-- If Witch spells any Mafia member, the entire Mafia team's kill ability is nullified for that night.
-- Mafia members still count as Mafia for victory calculations when nullified.
+#### Mafia collective discussion and finalization
 
-Open implementation detail: whether an individual Mafia member can change their submitted target vote during the Mafia action window.
+The Mafia action stage uses the configured Night action duration as a hard discussion-and-finalization window.
+
+- Every living Mafia member can vote for a living player using their own phone.
+- Mafia members can discuss verbally while the stage timer is running.
+- Submitted Mafia votes may be changed until the kill is finalized.
+- The Mafia team receives a private live view of the submitted vote tally. Individual ballot ownership is not exposed to non-Mafia players.
+- A **Finalize Kill** control is available only when there is a unique target with the highest submitted vote count (a unique plurality). An absolute majority is not required.
+- Any living Mafia member may press Finalize Kill. The first valid finalization is atomic and locks the team decision; subsequent attempts are rejected/ignored.
+- Under the literal “there is a most vote” rule, even one submitted vote can create a unique leader and enable finalization. There is no minimum quorum in this first implementation.
+- If the top vote is tied, Finalize Kill remains disabled. If the tie remains when the timer expires, there is no kill that night.
+- A unique leader is not automatically selected at timeout: a Mafia player must press Finalize Kill before the hard deadline. If nobody finalizes in time, there is no kill.
+- After successful finalization, wait 3 seconds, narrate “Mafia, go to sleep”, then advance to Detective.
+- If no votes are submitted, finalization is unavailable and there is no kill.
+- Only submitted votes count; absent/disconnected Mafia members' missing votes are ignored at timeout.
+- Record the unique finalized target for the optional consecutive-night restriction, even if Witch nullifies the kill. A tie, no votes, or an unfinalized plurality records no Mafia target.
+- If Witch spells any Mafia member, the entire Mafia team's kill ability is nullified for that night. Mafia are not told; they still see and complete the normal team-vote flow.
+- Mafia members still count as Mafia for victory calculations when nullified.
+- Boss Mafia and its tie-breaking power are future scope.
+
+Implementation interpretation to revisit if playtesting reveals a problem: no quorum means a single submitted ballot can be finalized when it is the only vote. Preserve this as a central rule/policy so a quorum can be introduced without rewriting the engine.
 
 ### Villager
 
@@ -220,11 +236,10 @@ The Night action duration is configured once in the game settings but applied se
 
 - A living eligible role holder gets the configured action window.
 - No valid submitted action before the deadline means that ability does not take effect that night.
-- When an action is submitted early, wait a brief confirmation interval, then narrate that the role should go to sleep and advance to the next role.
-- The confirmation interval is 3 seconds for a valid early action submission.
-- For Mafia, once every living Mafia member has submitted a vote, wait 3 seconds, narrate that Mafia should go to sleep, and advance to Detective.
-- If the Mafia hard deadline expires before every living Mafia member has voted, resolve the plurality using submitted votes only.
 - For Witch, Detective and Doctor, a valid submitted action causes a 3-second confirmation interval before the go-to-sleep narration and next role.
+- For Mafia, the full configured window is used for private team discussion, voting and manual finalization. It does not end early merely because all Mafia members have voted.
+- Mafia must have a unique plurality and a living Mafia member must press Finalize Kill before the deadline. A tie, no votes, or an unfinalized plurality at timeout produces no kill.
+- A successful Mafia finalization waits 3 seconds, narrates that Mafia should go to sleep, and advances to Detective.
 
 ### Absent or eliminated role
 
@@ -295,7 +310,7 @@ At the start of the game, the host enters the settings agreed by the group offli
 | Night action duration | 10–45 seconds | 30 seconds |
 | Discussion warning duration | 1–5 minutes | 2 minutes |
 
-The host may enter any value in the range; there are no preset increments. There is no voting timer. Timer and role settings are locked once the game starts.
+The host may enter any value in the range; there are no preset increments. There is no voting timer. Timer and role settings are locked once the game starts. Any settings change in the lobby clears every player's ready status; all players must mark ready again.
 
 The consecutive-night target restriction is another configurable pre-game setting. The host records the group's offline decision. When enabled, the previous night's selected target is greyed out or clearly marked in the UI and server-side validation rejects repeat selection.
 
@@ -325,7 +340,16 @@ Implementation note: browser text-to-speech with authored scripts is a reasonabl
 - The new host becomes the only narration speaker and must enable audio on their device.
 - If nobody is connected, wait for a player to reconnect before host-controlled progression can continue.
 
-### Rematches and room lifecycle
+### Disconnection, absentees and room lifecycle
+
+- Players have an option to reconnect to their existing room/player identity.
+- A disconnected player is not automatically eliminated; they remain an absentee in the game. If an action window expires while they are absent, their ability is unused.
+- If the host disconnects, allow 30 seconds for them to reconnect. If they return in time, they retain host responsibilities. Otherwise transfer host responsibilities to the earliest-joined connected player.
+- A former host who reconnects after handover returns as an ordinary player until the next game.
+- If no players remain connected, the room expires rather than being kept alive indefinitely. The exact idle TTL/cleanup policy is still an operational detail to set consistently with the existing room infrastructure.
+- During setup, disconnected players should be shown an option to reconnect; if they cannot, mark them absent rather than silently removing them. Whether the host may remove an absent player before starting remains open.
+
+### Rematches
 
 - A finished game can be replayed in the same room with the same room code but a fresh game identity.
 - Reset game settings to defaults and require the host to configure Mafia count, optional Witch/Bomber, timers and the consecutive-night restriction again.
@@ -333,20 +357,59 @@ Implementation note: browser text-to-speech with authored scripts is a reasonabl
 - Players may leave or join between games, subject to the room capacity.
 - Retain the host between games unless they leave the room. If they leave, transfer host to the earliest-joined connected player.
 
-## 11. Suggested implementation architecture (not yet approved as final)
+## 11. Implementation architecture
 
-Follow the patterns already present in Fishbowl, but keep Mafia independent:
-- A game-specific frontend under src/games/mafia.
-- Shared Mafia types, commands, events and snapshots under shared.
-- A deterministic Mafia engine separate from worker/engine.ts (Fishbowl).
-- A dedicated Mafia room/WebSocket handler, likely a separate Durable Object, so Mafia and Fishbowl room state and rules do not become coupled.
-- Game-specific unit and integration tests.
-- A separate API route namespace, such as /api/mafia/rooms, so Fishbowl routes remain unchanged.
-- Extend the Cloudflare Durable Object migration/configuration deliberately if a new class is introduced. Preserve existing Fishbowl bindings and persisted room state.
+Use the existing Fishbowl multiplayer implementation as the platform reference, but keep Mafia isolated from Fishbowl game rules and persisted state.
 
-Do not introduce PostgreSQL, Redis, Kafka or microservices for this MVP without a new requirement. The existing Cloudflare Workers and Durable Objects are already the repository's multiplayer platform.
+### Target structure
 
-Architecture is a proposal, not a coding authorization. The next work is to finish the open rules and turn this document into implementation-ready requirements before writing application code.
+- `shared/mafia.ts`: shared role, settings, room, snapshot, command and server-message types.
+- `worker/mafia-engine.ts`: deterministic, side-effect-light game rules and state transitions.
+- `worker/mafia-room.ts`: Mafia Durable Object room handler, WebSocket authentication, persistence, alarms, host handover and private state projection.
+- `worker/index.ts`: add an independent `/api/mafia/rooms` route and export the Mafia Durable Object.
+- `wrangler.api.jsonc`: add a new Durable Object binding and migration without renaming or changing existing Fishbowl/Who Am I bindings.
+- `src/games/mafia/`: lobby, setup, role reveal, night action, discussion, results and rematch UI.
+- `src/games/mafia/narration/scripts.ts`: authored public narration phrases kept separate from game logic.
+- `src/games/mafia/narration/controller.ts`: host-device-only narration queue and playback adapter. Voice/TTS/recorded audio can be selected later.
+- `src/games/mafia/client.ts`: use the shared multiplayer client pattern or a Mafia-specific extension where host audio/reconnect lifecycle requires it.
+- `tests/mafia-engine.test.ts` and `tests/mafia.integration.mjs`: deterministic rules and multi-client WebSocket coverage.
+
+### State machine
+
+The main flow is:
+
+`LOBBY -> GAME_SETUP -> ROLE_REVEAL -> NIGHT -> WITCH_TURN -> MAFIA_TURN -> DETECTIVE_TURN -> DOCTOR_TURN -> DAWN -> DISCUSSION -> ROUND_RESOLUTION`
+
+After round resolution, transition to `GAME_OVER` if a team has won; otherwise begin the next `NIGHT`. A completed game can transition to `REMATCH_LOBBY` within the same room code with a fresh game ID.
+
+There is no separate voting phase. Discussion and town voting are concurrent. Host's Proceed to next round command closes discussion and resolves votes.
+
+Mafia's sub-flow is:
+
+`TEAM_DISCUSSION_AND_VOTING -> FINALIZE_KILL_AVAILABLE` (only when there is a unique plurality) `-> KILL_FINALIZED -> 3_SECOND_CONFIRMATION -> DETECTIVE_TURN`.
+
+A tied top vote or no votes keeps finalization unavailable. Timeout without manual finalization yields no kill.
+
+### Server authority, projection and time
+
+- Server owns the canonical game state, random role assignment, all timers, action deadlines, vote resolution, target restrictions and victory checks.
+- Timers must survive Worker restarts using Durable Object storage and alarms; client clocks are presentation-only and derive from server timestamps.
+- Public snapshots, player-private snapshots and host controls are separate projections. The host must not receive full secret state simply because they are host.
+- Only the current host device plays public narration. New host must explicitly enable audio after a handover.
+- Use an explicit room/game identifier so rematches reset game state without changing the room code.
+
+### Narration
+
+Use a separate scripts file and controller:
+- Structured engine events drive narration; scripts never decide game outcomes.
+- Public scripts cover night start, role wake/sleep cues, morning, discussion start and discussion warning.
+- Private results (Detective investigation/nullification, role cards and private actions) are never passed to the public narrator.
+- Only the host device owns an active public playback queue. Host handover invalidates the former speaker and requires the new host to opt in/enable audio.
+- Suicide Bomber announces their own detonation verbally; the app does not speak a detonation announcement.
+
+### Deployment constraints
+
+Do not introduce PostgreSQL, Redis, Kafka or microservices for this MVP. Use Cloudflare Workers and Durable Objects already present in the repository. Preserve all existing game routes, room classes, namespace bindings, storage keys and behaviour.
 
 ## 12. Security and correctness invariants
 
@@ -365,19 +428,18 @@ Architecture is a proposal, not a coding authorization. The next work is to fini
 - Host speaker output must not be duplicated on other devices.
 - Private information must never be sent to the host speaker narration.
 
-## 13. Outstanding decisions before implementation
+## 13. Remaining product/operational details
 
-The major game rules have been agreed. The following implementation/product details remain:
+The core game rules and main implementation architecture are settled. Keep these details configurable or isolated while implementation proceeds:
 
-1. Exact narration phrase catalogue, voice/language, recording format and browser audio-permission handling.
-2. Whether Mafia members can change their submitted target vote during the Mafia action window.
-3. Detailed behaviour when the host's 30-second reconnection window expires and nobody else is connected.
-4. Room expiry, cleanup and capacity policy across rematches.
-5. Exact readiness behaviour when a player disconnects during setup, and whether the host can remove an absent player before starting.
-6. Whether the host can adjust role/timer settings after players mark ready but before starting (recommended: changing settings clears readiness).
-7. Whether the Detective self-investigation action should be discouraged visually (the result is Not Mafia).
+1. Exact narration phrase catalogue, voice/language, recording format and browser audio-permission recovery.
+2. Whether the UI should visually discourage Detective self-investigation (the allowed action returns Not Mafia).
+3. Whether the host may remove an absent player during setup, and how an absent player's readiness affects starting.
+4. Exact room idle TTL, cleanup and capacity policy. A room with no connected players must expire rather than remain alive indefinitely.
+5. Visibility of town discussion ballots before resolution (private ballots versus public ballot display). Do not expose ballot details accidentally; make projection explicit.
+6. Mafia quorum is intentionally zero in the initial interpretation: any unique plurality, even a single submitted ballot, enables Finalize Kill. Revisit only if playtesting or a new explicit decision changes it.
 
-Do not silently invent answers for these items. Capture a decision in the requirements and update both the player rulebook and this context before implementing dependent logic.
+The exact phrase catalogue and audio selection must not block engine work. The Mafia vote rule above is an implementation interpretation of “Finalize Kill is enabled when there is a most vote”; keep the quorum policy centralized for easy adjustment.
 
 ## 14. Future scope
 
