@@ -36,6 +36,12 @@ export function HomePage() {
               <Link to={MR_WHITE.setup} state={{ fromHomepage: true }} className={ongoing ? 'rounded-xl border border-moss px-4 py-3 text-sm font-bold text-moss hover:bg-white/50' : 'rounded-xl bg-ink px-4 py-3 text-sm font-bold text-white hover:bg-moss'}>{ongoing ? 'New game' : 'Play Mr. White'}</Link>
             </div>
           </article>
+          <article className="flex min-h-64 flex-col rounded-3xl border border-[#e2c5a1] bg-[#fcf0df] p-6">
+            <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[#80582d]"><span>Social deduction</span><span>5–30 players</span></div>
+            <h3 className="mt-6 text-4xl font-extrabold tracking-tight">Mafia</h3>
+            <p className="mb-6 mt-2 text-sm leading-relaxed text-[#80582d]">Find the Mafia, use your secret abilities and survive the night. No human moderator needed.</p>
+            <Link to="/mafia" className="mt-auto self-start rounded-xl bg-ink px-4 py-3 text-sm font-bold text-white hover:bg-moss">Play Mafia</Link>
+          </article>
           <article className="flex min-h-64 flex-col rounded-3xl border border-[#c5d6eb] bg-[#e4edf8] p-6">
             <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[#31547b]"><span>Multiplayer</span><span>4–30 players</span></div>
             <h3 className="mt-6 text-4xl font-extrabold tracking-tight">Fishbowl</h3>
