@@ -43,6 +43,9 @@ function makePlayer(name: unknown, now: number): Player {
     joinedAt: now,
     ready: false,
     role: null,
+    faction: null,
+    winContribution: null,
+    abilityStatus: 'INACTIVE',
     alive: true,
     publiclyRevealed: false,
   };
@@ -111,6 +114,20 @@ function shuffled<T>(items: T[], random: () => number): T[] {
   return copy;
 }
 
+function factionForRole(role: CharacterRole): 'MAFIA' | 'TOWN' | 'INDEPENDENT' {
+  if (role === 'MAFIA') return 'MAFIA';
+  if (role === 'WITCH' || role === 'SUICIDE_BOMBER') return 'INDEPENDENT';
+  return 'TOWN';
+}
+
+function winContributionForRole(role: CharacterRole): 'MAFIA' | 'NON_MAFIA' {
+  return role === 'MAFIA' ? 'MAFIA' : 'NON_MAFIA';
+}
+
+function hasNightPower(role: CharacterRole): boolean {
+  return role === 'MAFIA' || role === 'WITCH' || role === 'DETECTIVE' || role === 'DOCTOR';
+}
+
 function assignRoles(room: Room, random: () => number): void {
   const roles: CharacterRole[] = [
     ...Array<CharacterRole>(room.settings.mafiaCount).fill('MAFIA'),
@@ -122,7 +139,11 @@ function assignRoles(room: Room, random: () => number): void {
   while (roles.length < room.players.length) roles.push('VILLAGER');
   const shuffledRoles = shuffled(roles, random);
   room.players.forEach((player, index) => {
-    player.role = shuffledRoles[index];
+    const role = shuffledRoles[index];
+    player.role = role;
+    player.faction = factionForRole(role);
+    player.winContribution = winContributionForRole(role);
+    player.abilityStatus = role === 'VILLAGER' ? 'INACTIVE' : 'AVAILABLE';
     player.alive = true;
     player.publiclyRevealed = false;
     delete player.investigationResult;
@@ -158,6 +179,9 @@ function appendStageStart(room: Room, step: NightStep, now: number, random: () =
 }
 
 function beginNight(room: Room, now: number, random: () => number): void {
+  for (const player of livingPlayers(room)) {
+    if (player.role && hasNightPower(player.role)) player.abilityStatus = 'AVAILABLE';
+  }
   room.phase = 'night';
   room.nightNumber += 1;
   room.discussion = undefined;
@@ -190,6 +214,10 @@ function advanceNightStage(room: Room, now: number, random: () => number): void 
         ? Boolean(current.detectiveTargetId)
         : Boolean(current.doctorTargetId);
   if (!targetWasSubmitted) delete room.previousTargets[current.step];
+  if (!targetWasSubmitted) {
+    const role = current.step === 'MAFIA' ? 'MAFIA' : current.step;
+    for (const holder of livingRoleHolders(room, role)) holder.abilityStatus = 'UNUSED';
+  }
   emit(room, { type: 'ROLE_SLEEP', role: room.night.step }, now);
   const order = stageOrder();
   const next = order[order.indexOf(room.night.step) + 1];
@@ -208,8 +236,8 @@ function uniqueMafiaLeader(votes: Record<string, string>): { targetId: string; c
 
 function checkWinner(room: Room, now: number): Winner | undefined {
   const living = livingPlayers(room);
-  const mafia = living.filter(player => player.role === 'MAFIA').length;
-  const nonMafia = living.length - mafia;
+  const mafia = living.filter(player => player.winContribution === 'MAFIA').length;
+  const nonMafia = living.filter(player => player.winContribution === 'NON_MAFIA').length;
   const winner: Winner | undefined = mafia === 0 ? 'TOWN' : mafia >= nonMafia ? 'MAFIA' : undefined;
   if (winner) {
     room.phase = 'game_over';
@@ -229,14 +257,23 @@ function resolveNight(room: Room, now: number, random: () => number): void {
   const detectiveWasSpelled = witchTarget?.role === 'DETECTIVE';
   const doctorWasSpelled = witchTarget?.role === 'DOCTOR';
 
-  if (night.detectiveTargetId) {
-    const detective = livingRoleHolders(room, 'DETECTIVE')[0];
+  const detective = livingRoleHolders(room, 'DETECTIVE')[0];
+  if (detectiveWasSpelled && detective) {
+    detective.abilityStatus = 'NULLIFIED';
+    detective.investigationResult = 'NULLIFIED';
+  } else if (night.detectiveTargetId && detective) {
     const target = room.players.find(p => p.id === night.detectiveTargetId);
-    if (detective && target) {
-      detective.investigationResult = detectiveWasSpelled
-        ? 'NULLIFIED'
-        : target.role === 'MAFIA' ? 'MAFIA' : 'NOT_MAFIA';
+    if (target) {
+      detective.abilityStatus = 'USED';
+      detective.investigationResult = target.role === 'MAFIA' ? 'MAFIA' : 'NOT_MAFIA';
     }
+  }
+
+  if (mafiaWasSpelled) {
+    for (const mafia of livingRoleHolders(room, 'MAFIA')) mafia.abilityStatus = 'NULLIFIED';
+  }
+  if (doctorWasSpelled) {
+    for (const doctor of livingRoleHolders(room, 'DOCTOR')) doctor.abilityStatus = 'NULLIFIED';
   }
 
   let eliminated: Player | undefined;
@@ -311,6 +348,7 @@ function handleDetonation(room: Room, player: Player, targetId: string, now: num
   const target = validateLivingTarget(room, targetId);
   requireRule(target.id !== player.id, 'Choose another living player.');
   player.alive = false;
+  player.abilityStatus = 'USED';
   player.publiclyRevealed = true;
   target.alive = false;
   room.discussion.bomberUsed = true;
@@ -383,6 +421,7 @@ export function applyCommand(
       requireRule(player.alive && player.role === expectedRole, 'You are not eligible for this night action.');
       requireRule(step !== 'MAFIA', 'Mafia members must vote as a team and finalize the kill.');
       const target = validateNightTarget(room, step, command.targetId, playerId);
+      player.abilityStatus = 'USED';
       if (step === 'WITCH') {
         room.night.witchTargetId = target.id;
         room.previousTargets.WITCH = target.id;
@@ -417,6 +456,7 @@ export function applyCommand(
       requireRule(leader, 'Finalize Kill is available only when one player has the unique highest vote.');
       room.night.mafiaTargetId = leader.targetId;
       room.night.mafiaFinalized = true;
+      for (const mafia of livingRoleHolders(room, 'MAFIA')) mafia.abilityStatus = 'USED';
       room.previousTargets.MAFIA = leader.targetId;
       beginConfirmation(room, now);
       break;
@@ -451,6 +491,9 @@ export function applyCommand(
       room.players.forEach(member => {
         member.ready = false;
         member.role = null;
+        member.faction = null;
+        member.winContribution = null;
+        member.abilityStatus = 'INACTIVE';
         member.alive = true;
         member.publiclyRevealed = false;
         delete member.investigationResult;
@@ -621,6 +664,9 @@ export function project(room: Room, self: string, online: Set<string>, now: numb
       bomberUsed: room.discussion.bomberUsed,
     } : undefined,
     myRole: me.role ?? undefined,
+    myFaction: me.faction ?? undefined,
+    myAbilityStatus: me.abilityStatus,
+    myWinContribution: me.winContribution ?? undefined,
     myInvestigationResult: me.investigationResult,
     isHost,
     readyCount: room.players.filter(player => player.ready).length,
