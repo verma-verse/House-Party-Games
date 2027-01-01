@@ -250,7 +250,7 @@ Every night follows these fixed timing rules:
 7. If an active role's action deadline expires without a valid action, the engine uses the same 3-second sleep/confirmation interval. Mafia still needs an explicit Finalize Kill before its action deadline; a plurality alone is not enough.
 8. After the Doctor's transition completes, night actions resolve and the morning/discussion events are emitted.
 
-The opening buffer, role announcement windows, action deadlines, confirmation windows and inactive-role delays are stored as server timestamps and advanced by Durable Object alarms. Client countdowns are visual only. Delayed Worker alarms must catch up from the scheduled transition timestamps rather than extending the players' configured action time.
+The opening buffer, role announcement windows, action deadlines, confirmation windows and inactive-role delays are stored as server timestamps and advanced by Durable Object alarms. Client countdowns are visual only. Each new audio window begins when the server actually publishes its announcement, so a delayed Worker alarm cannot consume the window before clients hear it. Role action deadlines are then measured from the end of that window; actions received after a server deadline are rejected.
 
 The first-night close-eyes phrase combines the former game-start and night-start announcements. Do not speak both `GAME_STARTED` and `NIGHT_STARTED` as separate opening cues.
 

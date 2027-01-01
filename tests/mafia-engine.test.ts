@@ -119,6 +119,20 @@ test('night start uses a 3-second eyes-closed buffer followed by a 3-second role
   assert.equal(room.night?.status, 'active');
   assert.equal(room.night?.deadline, actionStart + 30_000);
 });
+test('a delayed server alarm starts a fresh role announcement window when the call is published', () => {
+  const { room, online } = makeRoom(5);
+  applyCommand(room, room.hostId, { type: 'START' }, 20, online, fixedRandom);
+
+  const lateOpeningAlarm = 20 + NIGHT_START_BUFFER_MS + 2_000;
+  assert.equal(advanceClock(room, lateOpeningAlarm, online, fixedRandom), true);
+  assert.equal(room.night?.status, 'announcing');
+  assert.equal(room.night?.transitionAt, lateOpeningAlarm + ROLE_ANNOUNCEMENT_WINDOW_MS);
+
+  const roleCallEnd = lateOpeningAlarm + ROLE_ANNOUNCEMENT_WINDOW_MS;
+  assert.equal(advanceClock(room, roleCallEnd, online, fixedRandom), true);
+  assert.equal(room.night?.status, 'active');
+  assert.equal(room.night?.deadline, roleCallEnd + 30_000);
+});
 test('an eliminated but configured role is announced, sleeps, then uses the inactive-role delay', () => {
   const { room, online } = makeRoom(7, { ...DEFAULT_SETTINGS, includeWitch: true });
   setRoles(room, ['MAFIA', 'WITCH', 'DETECTIVE', 'DOCTOR', 'VILLAGER', 'VILLAGER', 'VILLAGER']);

@@ -570,18 +570,21 @@ export function advanceClock(
   }
 
   if (room.phase === 'night' && room.night) {
-    // Catch up from scheduled timestamps if a Durable Object alarm is delivered late.
+    // Each new audio window starts when the server actually publishes its announcement;
+    // delayed Durable Object alarms therefore cannot consume the window before clients hear it.
     let transitions = 0;
     while (room.phase === 'night' && room.night && transitions++ < 16) {
       const night = room.night;
       const transitionDue = night.transitionAt !== null && now >= night.transitionAt;
       if (night.status === 'opening' && transitionDue) {
-        appendStageStart(room, 'WITCH', night.transitionAt!);
+        // Start the role announcement window when the server actually publishes
+        // the role call, so a delayed alarm cannot consume the whole window.
+        appendStageStart(room, 'WITCH', now);
         changed = true;
         continue;
       }
       if (night.status === 'announcing' && transitionDue) {
-        const transitionAt = night.transitionAt!;
+        const transitionAt = now;
         const role = night.step === 'MAFIA' ? 'MAFIA' : night.step;
         if (livingRoleHolders(room, role).length === 0) {
           const range = INACTIVE_ROLE_DELAY_MAX_MS - INACTIVE_ROLE_DELAY_MIN_MS;
@@ -599,12 +602,12 @@ export function advanceClock(
         continue;
       }
       if ((night.status === 'confirming' || night.status === 'inactive') && transitionDue) {
-        advanceNightStage(room, night.transitionAt!);
+        advanceNightStage(room, now);
         changed = true;
         continue;
       }
       if (night.status === 'active' && night.deadline !== null && now >= night.deadline) {
-        beginConfirmation(room, night.deadline);
+        beginConfirmation(room, now);
         changed = true;
         continue;
       }
