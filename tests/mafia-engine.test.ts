@@ -1,0 +1,266 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { GameSettings, NightStep, Room } from '../shared/mafia.ts';
+import { DEFAULT_SETTINGS, MIN_PLAYERS } from '../shared/mafia.ts';
+import {
+  advanceClock,
+  applyCommand,
+  createRoom,
+  handleDisconnect,
+  handleReconnect,
+  joinRoom,
+  project,
+  validateSettings,
+} from '../worker/mafia-engine.ts';
+
+const fixedRandom = () => 0.37;
+
+function makeRoom(count = 5, settings: GameSettings = { ...DEFAULT_SETTINGS }) {
+  const room = createRoom('ABC234', 'Host', 0);
+  for (let index = 1; index < count; index++) joinRoom(room, 'Player ' + index, index);
+  room.settings = { ...settings };
+  const online = new Set(room.players.map(player => player.id));
+  for (const player of room.players) applyCommand(room, player.id, { type: 'READY', ready: true }, 10, online, fixedRandom);
+  return { room, online };
+}
+
+function setRoles(room: Room, roleByIndex: Array<NonNullable<Room['players'][number]['role']>>) {
+  room.players.forEach((player, index) => {
+    player.role = roleByIndex[index] ?? 'VILLAGER';
+    player.alive = true;
+    player.publiclyRevealed = false;
+    delete player.investigationResult;
+  });
+}
+
+function setNight(room: Room, step: NightStep, now = 100, deadline = 10_000) {
+  room.phase = 'night';
+  room.night = {
+    number: 1,
+    step,
+    status: 'active',
+    stageStartedAt: now,
+    deadline,
+    transitionAt: null,
+    mafiaVotes: {},
+    mafiaFinalized: false,
+  };
+  room.discussion = undefined;
+}
+
+test('role configuration enforces player count, optional-role minimums and one Villager', () => {
+  assert.doesNotThrow(() => validateSettings({ ...DEFAULT_SETTINGS, mafiaCount: 1 }, 5));
+  assert.throws(() => validateSettings({ ...DEFAULT_SETTINGS, includeWitch: true }, 6), /at least 7/);
+  assert.throws(() => validateSettings({ ...DEFAULT_SETTINGS, includeSuicideBomber: true }, 7), /at least 8/);
+  assert.throws(() => validateSettings({ ...DEFAULT_SETTINGS, mafiaCount: 3 }, 5), /Villager/);
+  assert.throws(() => validateSettings({ ...DEFAULT_SETTINGS, nightActionSeconds: 9 }, 8), /10 and 45/);
+  assert.throws(() => validateSettings({ ...DEFAULT_SETTINGS, discussionMinutes: 6 }, 8), /1 and 5/);
+});
+
+test('start assigns exactly the configured roles and leaves at least one Villager', () => {
+  const settings = { ...DEFAULT_SETTINGS, mafiaCount: 2, includeWitch: true, includeSuicideBomber: true };
+  const { room, online } = makeRoom(8, settings);
+  applyCommand(room, room.hostId, { type: 'START' }, 20, online, fixedRandom);
+  const count = (role: string) => room.players.filter(player => player.role === role).length;
+  assert.equal(count('MAFIA'), 2);
+  assert.equal(count('DOCTOR'), 1);
+  assert.equal(count('DETECTIVE'), 1);
+  assert.equal(count('WITCH'), 1);
+  assert.equal(count('SUICIDE_BOMBER'), 1);
+  assert.equal(count('VILLAGER'), 2);
+  assert.equal(room.phase, 'night');
+});
+
+test('changing any setting clears every player ready state', () => {
+  const { room, online } = makeRoom(5);
+  assert.ok(room.players.every(player => player.ready));
+  applyCommand(room, room.hostId, { type: 'CONFIGURE', settings: { ...room.settings, nightActionSeconds: 31 } }, 50, online);
+  assert.ok(room.players.every(player => !player.ready));
+});
+
+test('Mafia finalization requires a unique plurality, not an absolute majority', () => {
+  const { room, online } = makeRoom(7, { ...DEFAULT_SETTINGS, mafiaCount: 3 });
+  setRoles(room, ['MAFIA', 'MAFIA', 'MAFIA', 'DOCTOR', 'DETECTIVE', 'VILLAGER', 'VILLAGER']);
+  setNight(room, 'MAFIA');
+  const [mafiaA, mafiaB, mafiaC] = room.players.slice(0, 3);
+  const targetA = room.players[3];
+  const targetB = room.players[4];
+
+  applyCommand(room, mafiaA.id, { type: 'MAFIA_VOTE', targetId: targetA.id }, 200, online);
+  applyCommand(room, mafiaB.id, { type: 'MAFIA_VOTE', targetId: targetB.id }, 201, online);
+  assert.equal(project(room, mafiaA.id, online, 202).night?.canFinalizeKill, false);
+  assert.throws(() => applyCommand(room, mafiaA.id, { type: 'FINALIZE_KILL' }, 203, online), /unique highest vote/);
+
+  applyCommand(room, mafiaC.id, { type: 'MAFIA_VOTE', targetId: targetA.id }, 204, online);
+  const privateView = project(room, mafiaA.id, online, 205);
+  assert.equal(privateView.night?.canFinalizeKill, true);
+  assert.deepEqual(privateView.night?.mafiaTally, [
+    { targetId: targetA.id, count: 2 },
+    { targetId: targetB.id, count: 1 },
+  ]);
+
+  applyCommand(room, mafiaB.id, { type: 'FINALIZE_KILL' }, 206, online);
+  assert.equal(room.night?.mafiaTargetId, targetA.id);
+  assert.equal(room.night?.mafiaFinalized, true);
+  assert.equal(room.night?.status, 'confirming');
+  assert.equal(room.previousTargets.MAFIA, targetA.id);
+  assert.throws(() => applyCommand(room, mafiaA.id, { type: 'MAFIA_VOTE', targetId: targetB.id }, 207, online), /not open|finalized/i);
+});
+
+test('one submitted Mafia vote is enough for a unique leader under the initial no-quorum rule', () => {
+  const { room, online } = makeRoom(6, { ...DEFAULT_SETTINGS, mafiaCount: 2 });
+  setRoles(room, ['MAFIA', 'MAFIA', 'DOCTOR', 'DETECTIVE', 'VILLAGER', 'VILLAGER']);
+  setNight(room, 'MAFIA');
+  const mafia = room.players[0];
+  const target = room.players[2];
+  applyCommand(room, mafia.id, { type: 'MAFIA_VOTE', targetId: target.id }, 300, online);
+  assert.equal(project(room, mafia.id, online, 301).night?.canFinalizeKill, true);
+  applyCommand(room, mafia.id, { type: 'FINALIZE_KILL' }, 302, online);
+  assert.equal(room.night?.mafiaTargetId, target.id);
+});
+
+test('Mafia plurality does not auto-finalize at timeout', () => {
+  const { room, online } = makeRoom(6, { ...DEFAULT_SETTINGS, mafiaCount: 2 });
+  setRoles(room, ['MAFIA', 'MAFIA', 'DOCTOR', 'DETECTIVE', 'VILLAGER', 'VILLAGER']);
+  setNight(room, 'MAFIA', 100, 1_000);
+  const mafia = room.players[0];
+  const target = room.players[2];
+  applyCommand(room, mafia.id, { type: 'MAFIA_VOTE', targetId: target.id }, 200, online);
+  assert.equal(advanceClock(room, 1_000, online, fixedRandom), true);
+  assert.equal(room.night?.step, 'DETECTIVE');
+  assert.equal(room.night?.mafiaFinalized, false);
+  assert.equal(room.night?.mafiaTargetId, undefined);
+  assert.equal(room.previousTargets.MAFIA, undefined);
+});
+
+test('night order applies Witch nullification to Mafia, while Detective self-result is Not Mafia', () => {
+  const { room, online } = makeRoom(5, { ...DEFAULT_SETTINGS, includeWitch: true });
+  setRoles(room, ['MAFIA', 'WITCH', 'DETECTIVE', 'DOCTOR', 'VILLAGER']);
+  setNight(room, 'WITCH', 100, 10_000);
+  const [mafia, witch, detective, doctor, villager] = room.players;
+
+  applyCommand(room, witch.id, { type: 'NIGHT_ACTION', targetId: mafia.id }, 200, online);
+  advanceClock(room, 3_200, online, fixedRandom);
+  assert.equal(room.night?.step, 'MAFIA');
+
+  applyCommand(room, mafia.id, { type: 'MAFIA_VOTE', targetId: villager.id }, 3_300, online);
+  applyCommand(room, mafia.id, { type: 'FINALIZE_KILL' }, 3_301, online);
+  advanceClock(room, 6_301, online, fixedRandom);
+  assert.equal(room.night?.step, 'DETECTIVE');
+
+  applyCommand(room, detective.id, { type: 'NIGHT_ACTION', targetId: detective.id }, 6_400, online);
+  advanceClock(room, 9_400, online, fixedRandom);
+  assert.equal(room.night?.step, 'DOCTOR');
+
+  applyCommand(room, doctor.id, { type: 'NIGHT_ACTION', targetId: villager.id }, 9_500, online);
+  advanceClock(room, 12_500, online, fixedRandom);
+
+  assert.equal(villager.alive, true, 'Witch spelling Mafia suppresses the whole team's kill');
+  assert.equal(detective.investigationResult, 'NOT_MAFIA');
+  assert.equal(project(room, detective.id, online, 12_501).myInvestigationResult, 'NOT_MAFIA');
+  assert.equal(project(room, doctor.id, online, 12_501).myInvestigationResult, undefined);
+  assert.equal(room.phase, 'discussion');
+});
+
+test('Witch spelling Doctor silently disables protection', () => {
+  const { room, online } = makeRoom(5, { ...DEFAULT_SETTINGS, includeWitch: true });
+  setRoles(room, ['MAFIA', 'WITCH', 'DETECTIVE', 'DOCTOR', 'VILLAGER']);
+  setNight(room, 'WITCH', 100, 10_000);
+  const [mafia, witch, detective, doctor, villager] = room.players;
+
+  applyCommand(room, witch.id, { type: 'NIGHT_ACTION', targetId: doctor.id }, 200, online);
+  advanceClock(room, 3_200, online, fixedRandom);
+  applyCommand(room, mafia.id, { type: 'MAFIA_VOTE', targetId: villager.id }, 3_300, online);
+  applyCommand(room, mafia.id, { type: 'FINALIZE_KILL' }, 3_301, online);
+  advanceClock(room, 6_301, online, fixedRandom);
+  applyCommand(room, detective.id, { type: 'NIGHT_ACTION', targetId: mafia.id }, 6_400, online);
+  advanceClock(room, 9_400, online, fixedRandom);
+  applyCommand(room, doctor.id, { type: 'NIGHT_ACTION', targetId: villager.id }, 9_500, online);
+  advanceClock(room, 12_500, online, fixedRandom);
+
+  assert.equal(villager.alive, false, 'The save does not work when Doctor is spelled');
+  assert.equal(doctor.investigationResult, undefined);
+});
+
+test('consecutive target restriction is validated by the engine, including Mafia team target', () => {
+  const { room, online } = makeRoom(6, { ...DEFAULT_SETTINGS, mafiaCount: 1, restrictConsecutiveTargets: true });
+  setRoles(room, ['MAFIA', 'DOCTOR', 'DETECTIVE', 'VILLAGER', 'VILLAGER', 'VILLAGER']);
+  const [mafia, , , target] = room.players;
+  room.previousTargets.MAFIA = target.id;
+  setNight(room, 'MAFIA');
+  assert.throws(() => applyCommand(room, mafia.id, { type: 'MAFIA_VOTE', targetId: target.id }, 200, online), /consecutive nights/);
+});
+
+test('Suicide Bomber reveals only themselves, removes their own vote and the target vote, and keeps discussion alive', () => {
+  const { room, online } = makeRoom(5);
+  setRoles(room, ['MAFIA', 'DOCTOR', 'DETECTIVE', 'SUICIDE_BOMBER', 'VILLAGER']);
+  room.phase = 'discussion';
+  room.discussion = {
+    startedAt: 100,
+    warningDeadline: 60_100,
+    warningSent: false,
+    votes: {
+      [room.players[0].id]: room.players[1].id,
+      [room.players[1].id]: room.players[0].id,
+      [room.players[3].id]: room.players[2].id,
+      [room.players[4].id]: room.players[3].id,
+    },
+    bomberUsed: false,
+  };
+  const bomber = room.players[3];
+  const target = room.players[4];
+  applyCommand(room, bomber.id, { type: 'DETONATE', targetId: target.id }, 500, online);
+
+  assert.equal(bomber.alive, false);
+  assert.equal(bomber.publiclyRevealed, true);
+  assert.equal(target.alive, false);
+  assert.equal(room.discussion?.warningDeadline, 60_100);
+  assert.equal(room.discussion?.votes[bomber.id], undefined);
+  assert.equal(room.discussion?.votes[target.id], undefined);
+  assert.equal(room.phase, 'discussion');
+  const observerView = project(room, room.players[0].id, online, 501);
+  assert.equal(observerView.players.find(p => p.id === bomber.id)?.role, 'SUICIDE_BOMBER');
+  assert.equal(observerView.players.find(p => p.id === target.id)?.role, undefined);
+});
+
+test('discussion requires strict majority of all living players, not just votes cast', () => {
+  const { room, online } = makeRoom(8);
+  setRoles(room, ['MAFIA', 'DOCTOR', 'DETECTIVE', 'VILLAGER', 'VILLAGER', 'VILLAGER', 'VILLAGER', 'VILLAGER']);
+  room.phase = 'discussion';
+  room.discussion = { startedAt: 100, warningDeadline: 120_100, warningSent: false, votes: {}, bomberUsed: false };
+  const target = room.players[0];
+  for (let index = 1; index <= 4; index++) {
+    applyCommand(room, room.players[index].id, { type: 'DISCUSSION_VOTE', targetId: target.id }, 200 + index, online);
+  }
+  applyCommand(room, room.hostId, { type: 'PROCEED' }, 300, online, fixedRandom);
+  assert.equal(target.alive, true, 'Four of eight is not a strict majority');
+  assert.equal(room.phase, 'night');
+});
+
+test('host keeps Proceed control after elimination; host handover happens after reconnect grace', () => {
+  const { room, online } = makeRoom(5);
+  setRoles(room, ['MAFIA', 'DOCTOR', 'DETECTIVE', 'VILLAGER', 'VILLAGER']);
+  room.players[0].alive = false;
+  room.phase = 'discussion';
+  room.discussion = { startedAt: 100, warningDeadline: 120_100, warningSent: false, votes: {}, bomberUsed: false };
+  assert.equal(project(room, room.hostId, online, 200).canProceed, true);
+  applyCommand(room, room.hostId, { type: 'PROCEED' }, 300, online, fixedRandom);
+
+  const hostId = room.hostId;
+  handleDisconnect(room, hostId, 1_000);
+  assert.equal(advanceClock(room, 30_999, new Set(room.players.slice(1).map(p => p.id)), fixedRandom), false);
+  assert.equal(room.hostId, hostId);
+  assert.equal(advanceClock(room, 31_000, new Set(room.players.slice(1).map(p => p.id)), fixedRandom), true);
+  assert.equal(room.hostId, room.players[1].id);
+  handleReconnect(room, hostId);
+  assert.equal(room.hostId, room.players[1].id, 'A former host cannot reclaim host after handover');
+});
+
+test('absent players do not block a ready connected group from starting', () => {
+  const { room, online } = makeRoom(5);
+  online.delete(room.players[4].id);
+  applyCommand(room, room.hostId, { type: 'START' }, 100, online, fixedRandom);
+  assert.equal(room.phase, 'night');
+  assert.equal(room.players.length, MIN_PLAYERS);
+  assert.equal(room.players[4].alive, true);
+});
