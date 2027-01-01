@@ -38,7 +38,7 @@ export function PlayerNameInput({ index, value, previousNames, takenNames, onCha
   }
   return (
     <div className="relative">
-      <label htmlFor={id} className="mb-1.5 block text-xs font-semibold text-moss">Player {index + 1}</label>
+      <label htmlFor={id} className="mb-1.5 block text-xs font-semibold text-secondary">Player {index + 1}</label>
       <input
         id={id}
         role="combobox"
@@ -55,10 +55,10 @@ export function PlayerNameInput({ index, value, previousNames, takenNames, onCha
         onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
         onChange={event => { onChange(event.target.value); setFilter(event.target.value); setOpen(true); setActive(-1); }}
-        className="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm placeholder:text-moss-muted/70"
+        className="w-full rounded-xl border border-line bg-surface px-4 py-3 text-sm placeholder:text-muted"
       />
       {expanded && (
-        <ul role="listbox" aria-label="Saved player names" id={id + '-suggestions'} className="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-xl border border-line bg-white p-1 shadow-lg">
+        <ul role="listbox" aria-label="Saved player names" id={id + '-suggestions'} className="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-lg">
           {options.map((name, i) => (
             <li key={name} role="option" id={id + '-option-' + i} aria-selected={i === active}>
               <button
@@ -67,7 +67,7 @@ export function PlayerNameInput({ index, value, previousNames, takenNames, onCha
                 onPointerDown={event => event.preventDefault()}
                 onClick={() => select(name)}
                 onPointerEnter={() => setActive(i)}
-                className={`w-full rounded-lg px-3 py-2.5 text-left text-sm ${i === active ? 'bg-[#e3eedb]' : 'hover:bg-paper'}`}
+                className={`w-full rounded-lg px-3 py-2.5 text-left text-sm ${i === active ? 'bg-selection' : 'hover:bg-paper'}`}
               >
                 {name}
               </button>

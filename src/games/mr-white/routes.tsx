@@ -12,11 +12,11 @@ export function MrWhiteSetupRoute() {
   return <>
     <section className="mx-auto mb-6 max-w-2xl">
       <fieldset>
-        <legend className="mb-3 text-sm font-bold text-moss">Choose how to play</legend>
+        <legend className="mb-3 text-sm font-bold text-secondary">Choose how to play</legend>
         <div className="grid grid-cols-2 gap-3">
-          {[{value:false,title:'Pass the phone',description:'One phone · no room needed'},{value:true,title:'Online room',description:'Everyone uses their own phone'}].map(mode=><label key={String(mode.value)} className={`relative cursor-pointer rounded-2xl border p-4 focus-within:ring-2 focus-within:ring-coral ${online===mode.value?'border-moss bg-[#e3eedb]':'border-line bg-white'}`}>
+          {[{value:false,title:'Pass the phone',description:'One phone · no room needed'},{value:true,title:'Online room',description:'Everyone uses their own phone'}].map(mode=><label key={String(mode.value)} className={`relative cursor-pointer rounded-2xl border p-4 focus-within:ring-2 focus-within:ring-brand ${online===mode.value?'border-selection-line bg-selection':'border-line bg-surface'}`}>
             <input className="absolute inset-0 cursor-pointer opacity-0" type="radio" name="play-mode" checked={online===mode.value} onChange={()=>setParams(mode.value?{mode:'online'}:{},{replace:true})}/>
-            <span className="block font-extrabold">{mode.title}</span><span className="mt-1 block text-xs text-moss-muted">{mode.description}</span>
+            <span className="block font-extrabold">{mode.title}</span><span className="mt-1 block text-xs text-muted">{mode.description}</span>
           </label>)}
         </div>
       </fieldset>

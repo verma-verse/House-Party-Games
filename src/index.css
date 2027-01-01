@@ -1,30 +1,283 @@
 @import "tailwindcss";
 
-@theme {
-  --color-paper: #f6f5ef;
-  --color-ink: #202720;
-  --color-moss: #304735;
-  --color-moss-muted: #5f6c60;
-  --color-line: #dbddd1;
-  --color-coral: #e47b57;
+/* Tailwind v4 semantic utilities resolve against the active theme (and game
+   scope), rather than fixed light-mode colors. Keep color pairs together. */
+@theme inline {
+  --color-paper: var(--hp-paper);
+  --color-surface: var(--hp-surface);
+  --color-ink: var(--hp-ink);
+  --color-secondary: var(--hp-secondary);
+  --color-muted: var(--hp-muted);
+  --color-line: var(--hp-line);
+  --color-brand: var(--hp-brand);
+  --color-primary: var(--hp-primary);
+  --color-primary-hover: var(--hp-primary-hover);
+  --color-on-primary: var(--hp-on-primary);
+  --color-selection: var(--hp-selection);
+  --color-selection-line: var(--hp-selection-line);
+  --color-community: var(--hp-community);
+  --color-community-line: var(--hp-community-line);
+  --color-feature: var(--hp-feature);
+  --color-on-feature: var(--hp-on-feature);
+  --color-feature-muted: var(--hp-feature-muted);
+  --color-feature-action: var(--hp-feature-action);
+  --color-on-feature-action: var(--hp-on-feature-action);
+  --color-feature-action-hover: var(--hp-feature-action-hover);
+  --color-scrim: var(--hp-scrim);
+  --color-danger: var(--hp-danger);
+  --color-danger-soft: var(--hp-danger-soft);
+  --color-danger-line: var(--hp-danger-line);
+  --color-danger-solid: var(--hp-danger-solid);
+  --color-danger-hover: var(--hp-danger-hover);
+  --color-on-danger: var(--hp-on-danger);
+  --color-warning: var(--hp-warning);
+  --color-warning-soft: var(--hp-warning-soft);
+  --color-warning-hover: var(--hp-warning-hover);
+  --color-warning-line: var(--hp-warning-line);
+  --color-warning-solid: var(--hp-warning-solid);
+  --color-on-warning: var(--hp-on-warning);
+  --color-success: var(--hp-success);
+  --color-success-soft: var(--hp-success-soft);
+  --color-success-solid: var(--hp-success-solid);
+  --color-success-hover: var(--hp-success-hover);
+  --color-on-success: var(--hp-on-success);
+  --color-info: var(--hp-info);
+  --color-info-soft: var(--hp-info-soft);
+  --color-info-line: var(--hp-info-line);
+  --color-team-blue: var(--hp-team-blue);
+  --color-team-blue-ink: var(--hp-team-blue-ink);
+  --color-team-blue-line: var(--hp-team-blue-line);
+  --color-team-green: var(--hp-team-green);
+  --color-team-green-ink: var(--hp-team-green-ink);
+  --color-team-green-line: var(--hp-team-green-line);
+  --color-game: var(--hp-game);
+  --color-game-accent: var(--hp-game-accent);
+  --color-game-line: var(--hp-game-line);
+  --color-game-icon: var(--hp-game-icon);
+}
+
+/* Retro Pop — default light theme */
+:root {
+  color-scheme: light;
+  --hp-paper: #fff7e7;
+  --hp-surface: #fffdf6;
+  --hp-ink: #282135;
+  --hp-secondary: #45394a;
+  --hp-muted: #574b56;
+  --hp-line: #c6b9ab;
+  --hp-brand: #a12d4a;
+  --hp-primary: #282135;
+  --hp-primary-hover: #493c57;
+  --hp-on-primary: #fff7e7;
+  --hp-selection: #f8e3ec;
+  --hp-selection-line: #a12d4a;
+  --hp-community: #fdd779;
+  --hp-community-line: #282135;
+  --hp-feature: #282135;
+  --hp-on-feature: #fff7e7;
+  --hp-feature-muted: #e9dce9;
+  --hp-feature-action: #fff7e7;
+  --hp-on-feature-action: #282135;
+  --hp-feature-action-hover: #fdd779;
+  --hp-scrim: #171022;
+  --hp-danger: #9f253f;
+  --hp-danger-soft: #fbe2e6;
+  --hp-danger-line: #d79ba8;
+  --hp-danger-solid: #a32d48;
+  --hp-danger-hover: #822039;
+  --hp-on-danger: #ffffff;
+  --hp-warning: #784413;
+  --hp-warning-soft: #ffebc8;
+  --hp-warning-hover: #f9d99c;
+  --hp-warning-line: #cfab70;
+  --hp-warning-solid: #825016;
+  --hp-on-warning: #ffffff;
+  --hp-success: #1b6348;
+  --hp-success-soft: #d5f0e4;
+  --hp-success-solid: #206c4b;
+  --hp-success-hover: #145138;
+  --hp-on-success: #ffffff;
+  --hp-info: #245a86;
+  --hp-info-soft: #dcecfb;
+  --hp-info-line: #a4c5dc;
+  --hp-team-blue: #dcecfb;
+  --hp-team-blue-ink: #245a86;
+  --hp-team-blue-line: #a4c5dc;
+  --hp-team-green: #d5f0e4;
+  --hp-team-green-ink: #1b6348;
+  --hp-team-green-line: #a3c6ae;
+  --hp-mr-white: #fdd779;
+  --hp-mr-white-accent: #72500b;
+  --hp-mr-white-line: #282135;
+  --hp-mr-white-icon: #fff7e7;
+  --hp-mafia: #f8aad0;
+  --hp-mafia-accent: #7d284c;
+  --hp-mafia-line: #282135;
+  --hp-mafia-icon: #fff7e7;
+  --hp-fishbowl: #9be1d5;
+  --hp-fishbowl-accent: #245c53;
+  --hp-fishbowl-line: #282135;
+  --hp-fishbowl-icon: #fff7e7;
+  --hp-who: #c4bcf8;
+  --hp-who-accent: #4e3a8d;
+  --hp-who-line: #282135;
+  --hp-who-icon: #fff7e7;
+  --hp-game: var(--hp-surface);
+  --hp-game-line: var(--hp-line);
+  --hp-game-accent: var(--hp-brand);
+  --hp-game-icon: var(--hp-selection);
+  --hp-card-shadow: 3px 3px 0 #282135;
+  --hp-panel-shadow: 2px 2px 0 #282135;
+}
+
+/* After Hours — dark theme */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --hp-paper: #141225;
+  --hp-surface: #211c34;
+  --hp-ink: #fcf9ff;
+  --hp-secondary: #ded5ec;
+  --hp-muted: #c3b9d6;
+  --hp-line: #493b60;
+  --hp-brand: #c6f56d;
+  --hp-primary: #c6f56d;
+  --hp-primary-hover: #d9ff98;
+  --hp-on-primary: #19240f;
+  --hp-selection: #382e52;
+  --hp-selection-line: #bea6fa;
+  --hp-community: #252036;
+  --hp-community-line: #493b60;
+  --hp-feature: #30214d;
+  --hp-on-feature: #fcf9ff;
+  --hp-feature-muted: #e3d6f5;
+  --hp-feature-action: #c6f56d;
+  --hp-on-feature-action: #19240f;
+  --hp-feature-action-hover: #d9ff98;
+  --hp-scrim: #080610;
+  --hp-danger: #ffb0b5;
+  --hp-danger-soft: #492633;
+  --hp-danger-line: #915366;
+  --hp-danger-solid: #b83b5b;
+  --hp-danger-hover: #a32d48;
+  --hp-on-danger: #ffffff;
+  --hp-warning: #f6ce76;
+  --hp-warning-soft: #493725;
+  --hp-warning-hover: #5d472e;
+  --hp-warning-line: #826133;
+  --hp-warning-solid: #f6ce76;
+  --hp-on-warning: #35230d;
+  --hp-success: #a5e7b9;
+  --hp-success-soft: #234135;
+  --hp-success-solid: #a5e7b9;
+  --hp-success-hover: #c1f3cf;
+  --hp-on-success: #152b22;
+  --hp-info: #aadafa;
+  --hp-info-soft: #233b50;
+  --hp-info-line: #466780;
+  --hp-team-blue: #233b50;
+  --hp-team-blue-ink: #aadafa;
+  --hp-team-blue-line: #466780;
+  --hp-team-green: #234135;
+  --hp-team-green-ink: #a5e7b9;
+  --hp-team-green-line: #426d58;
+  --hp-mr-white: #2d2443;
+  --hp-mr-white-accent: #bea6fa;
+  --hp-mr-white-line: #55446f;
+  --hp-mr-white-icon: #382c53;
+  --hp-mafia: #352536;
+  --hp-mafia-accent: #ffaa96;
+  --hp-mafia-line: #654452;
+  --hp-mafia-icon: #50303a;
+  --hp-fishbowl: #20353e;
+  --hp-fishbowl-accent: #88ddd9;
+  --hp-fishbowl-line: #3b6065;
+  --hp-fishbowl-icon: #234347;
+  --hp-who: #342c39;
+  --hp-who-accent: #f6ce76;
+  --hp-who-line: #64523c;
+  --hp-who-icon: #473a32;
+  --hp-card-shadow: none;
+  --hp-panel-shadow: none;
+}
+
+/* A single game scope from the catalog card or page shell supplies the
+   same accent, panel and selection colors to all stages of each game. */
+[data-game="mr-white"] {
+  --hp-game: var(--hp-mr-white);
+  --hp-game-accent: var(--hp-mr-white-accent);
+  --hp-game-line: var(--hp-mr-white-line);
+  --hp-game-icon: var(--hp-mr-white-icon);
+}
+[data-game="mafia"] {
+  --hp-game: var(--hp-mafia);
+  --hp-game-accent: var(--hp-mafia-accent);
+  --hp-game-line: var(--hp-mafia-line);
+  --hp-game-icon: var(--hp-mafia-icon);
+}
+[data-game="fishbowl"] {
+  --hp-game: var(--hp-fishbowl);
+  --hp-game-accent: var(--hp-fishbowl-accent);
+  --hp-game-line: var(--hp-fishbowl-line);
+  --hp-game-icon: var(--hp-fishbowl-icon);
+}
+[data-game="who-am-i"] {
+  --hp-game: var(--hp-who);
+  --hp-game-accent: var(--hp-who-accent);
+  --hp-game-line: var(--hp-who-line);
+  --hp-game-icon: var(--hp-who-icon);
+}
+[data-game] {
+  --hp-selection: color-mix(in srgb, var(--hp-game) 60%, var(--hp-surface));
+  --hp-selection-line: var(--hp-game-accent);
 }
 
 @layer base {
   html {
     font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
-    color: var(--color-ink);
-    background: var(--color-paper);
-    color-scheme: light;
+    color: var(--hp-ink);
+    background: var(--hp-paper);
   }
-
-  button, input, textarea {
-    font: inherit;
-  }
-
+  body { margin: 0; }
+  button, input, textarea, select { font: inherit; }
   button:not(:disabled) { cursor: pointer; }
-
+  input, textarea, select { color: var(--hp-ink); }
+  input[type="checkbox"], input[type="radio"], input[type="range"] {
+    accent-color: var(--hp-primary);
+  }
+  input::placeholder, textarea::placeholder { color: var(--hp-muted); opacity: 1; }
   :focus-visible {
-    outline: 3px solid var(--color-coral);
+    outline: 3px solid var(--hp-brand);
     outline-offset: 3px;
   }
+}
+
+@layer components {
+  .game-panel { box-shadow: var(--hp-panel-shadow); }
+  .home-game-card, .community-card { box-shadow: var(--hp-card-shadow); }
+  .home-hero-accent {
+    position: relative;
+    isolation: isolate;
+    display: inline-block;
+  }
+  .home-hero-accent::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: .16em;
+    background: var(--hp-mafia);
+    z-index: -1;
+    transform: rotate(-1deg);
+  }
+  [data-theme="dark"] .home-hero {
+    background: radial-gradient(ellipse at 90% 80%, #523482 0, transparent 62%), #241944;
+    border: 1px solid var(--hp-line);
+    border-radius: 1.5rem;
+  }
+  [data-theme="dark"] .home-hero-accent { color: var(--hp-primary); }
+  [data-theme="dark"] .home-hero-accent::after { display: none; }
+  [data-theme="dark"] .home-game-card, [data-theme="dark"] .community-card { border-width: 1px; }
+}
+
+@media (width < 40rem) {
+  [data-theme="dark"] .home-hero { padding: 1.25rem; }
 }

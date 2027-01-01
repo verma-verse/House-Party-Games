@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
+import { gameForPath } from '../lib/theme';
+import { ThemeToggle } from './ThemeToggle';
 
 export function PageShell({ children, onEndGame, storageOkay = true, deviceLabel, footer }: {
   children: ReactNode;
@@ -8,25 +10,30 @@ export function PageShell({ children, onEndGame, storageOkay = true, deviceLabel
   deviceLabel?: string;
   footer?: ReactNode;
 }) {
-  const isHome = useLocation().pathname === '/';
+  const { pathname } = useLocation();
+  const isHome = pathname === '/';
+  const game = gameForPath(pathname);
   return (
-    <div className="min-h-dvh">
-      <header className={`mx-auto flex w-full max-w-6xl items-center justify-between gap-4 border-b border-line bg-paper px-5 py-5 sm:px-8 ${onEndGame ? 'sticky top-0 z-30' : ''}`}>
+    <div data-game={game} className="min-h-dvh">
+      <header className={`mx-auto flex w-full max-w-6xl items-center justify-between gap-2 border-b border-line bg-paper px-4 py-3 sm:gap-4 sm:px-8 sm:py-4 ${onEndGame ? 'sticky top-0 z-30' : ''}`}>
         {isHome ? (
-          <Link to="/" className="text-2xl font-extrabold tracking-tighter">houseparty<span className="text-coral">.</span></Link>
+          <Link to="/" className="text-2xl font-extrabold tracking-tighter">houseparty<span className="text-brand">.</span></Link>
         ) : (
-          <Link to="/" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 text-sm font-bold text-moss hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-moss">
+          <Link to="/" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-bold text-ink hover:bg-selection">
             <span aria-hidden="true" className="text-lg leading-none">←</span> All games
           </Link>
         )}
-        {onEndGame ? (
-          <button type="button" onClick={onEndGame} className="rounded-xl border border-[#ddbfb6] bg-white px-3 py-2 text-sm font-bold text-[#8b3d29] hover:bg-[#fbeddc]">End game</button>
-        ) : deviceLabel ? (
-          <span className="text-xs text-moss-muted">{deviceLabel}</span>
-        ) : null}
+        <div className="flex min-w-0 items-center justify-end gap-2 sm:gap-3">
+          {onEndGame ? (
+            <button type="button" onClick={onEndGame} className="min-h-11 shrink-0 rounded-xl border border-danger-line bg-surface px-3 py-2 text-sm font-bold text-danger hover:bg-danger-soft">End game</button>
+          ) : deviceLabel ? (
+            <span className="truncate text-xs text-muted">{deviceLabel}</span>
+          ) : null}
+          <ThemeToggle />
+        </div>
       </header>
       <main className="mx-auto max-w-6xl px-5 py-8 pb-12 sm:px-8 sm:py-12">
-        {!storageOkay && <p role="status" className="mx-auto mb-5 max-w-2xl rounded-xl border border-[#e4caaa] bg-[#fbeddc] p-3 text-sm text-[#7f3a28]">Browser storage is unavailable. Changes may be lost if you refresh.</p>}
+        {!storageOkay && <p role="status" className="mx-auto mb-5 max-w-2xl rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning">Browser storage is unavailable. Changes may be lost if you refresh.</p>}
         {children}
       </main>
       {footer}

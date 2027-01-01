@@ -8,10 +8,10 @@ import { buildNarrationContext } from './narration/context';
 import { isTimeCriticalPublicEvent, speakPublicEvent, stopNarration } from './narration/controller';
 import { NARRATION_PACK_LIST } from './narration/packs';
 
-const primary = 'rounded-xl bg-ink px-5 py-3 font-bold text-white hover:bg-moss disabled:cursor-not-allowed disabled:opacity-40';
-const secondary = 'rounded-xl border border-line bg-white px-4 py-3 font-bold hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40';
-const panel = 'rounded-3xl border border-line bg-white p-5 sm:p-7';
-const field = 'w-full rounded-xl border border-line bg-paper px-4 py-3 focus:border-moss disabled:opacity-50';
+const primary = 'rounded-xl bg-primary px-5 py-3 font-bold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40';
+const secondary = 'rounded-xl border border-line bg-surface px-4 py-3 font-bold hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40';
+const panel = 'rounded-3xl border border-game-line bg-surface game-panel p-5 sm:p-7';
+const field = 'w-full rounded-xl border border-line bg-paper px-4 py-3 focus:border-selection-line disabled:opacity-50';
 const roleLabels: Record<string, string> = {
   MAFIA: 'Mafia',
   VILLAGER: 'Villager',
@@ -59,9 +59,9 @@ function EntryForm({ roomCode }: { roomCode?: string }) {
 
   return (
     <div className="mx-auto max-w-xl">
-      {roomCode && <Link to="/mafia" className="text-sm font-bold text-moss-muted">← Mafia</Link>}
-      <h1 className={(roomCode ? 'mt-4 ' : '') + 'text-5xl font-extrabold tracking-tight'}>Mafia</h1>
-      <p className="mt-3 text-moss-muted">A moderator-free social deduction game. Everyone plays on their own phone.</p>
+      {roomCode && <Link to="/mafia" className="text-sm font-bold text-muted">← Mafia</Link>}
+      <h1 className={(roomCode ? 'mt-4 ' : '') + 'text-5xl font-extrabold tracking-tight text-game-accent'}>Mafia</h1>
+      <p className="mt-3 text-muted">A moderator-free social deduction game. Everyone plays on their own phone.</p>
       <div className={panel + ' mt-8 space-y-5'}>
         {roomCode && <h2 className="text-2xl font-extrabold">Join room {roomCode}</h2>}
         <label className="block font-bold">Your name
@@ -78,9 +78,9 @@ function EntryForm({ roomCode }: { roomCode?: string }) {
         <button className={secondary + ' w-full'} disabled={!name.trim() || !ROOM_CODE.test(code.trim().toUpperCase()) || busy} onClick={() => void enter(true)}>
           {busy ? 'Connecting…' : 'Join room'}
         </button>
-        {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
+        {error && <p role="alert" className="text-sm font-semibold text-danger">{error}</p>}
       </div>
-      <p className="mt-4 text-sm text-moss-muted">{MIN_PLAYERS}–{MAX_PLAYERS} players · One phone per player · Public narration plays on the host's device.</p>
+      <p className="mt-4 text-sm text-muted">{MIN_PLAYERS}–{MAX_PLAYERS} players · One phone per player · Public narration plays on the host's device.</p>
     </div>
   );
 }
@@ -111,20 +111,20 @@ function ConnectedRoom({ code, token }: { code: string; token: string }) {
   if (!state) {
     return <div className={panel + ' mx-auto max-w-xl'}>
       <p className="font-bold">{status === 'invalid' ? 'This room session is no longer valid.' : status === 'disconnected' || status === 'replaced' ? 'You are disconnected from the room.' : 'Connecting to the room…'}</p>
-      {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
+      {error && <p className="mt-2 text-sm text-danger">{error}</p>}
       {(status === 'disconnected' || status === 'replaced') && <button className={primary + ' mt-4 w-full'} onClick={() => window.location.reload()}>Reconnect now</button>}
-      <Link className="mt-4 inline-block text-sm font-bold text-moss" to="/mafia">Back to Mafia</Link>
+      <Link className="mt-4 inline-block text-sm font-bold text-secondary" to="/mafia">Back to Mafia</Link>
     </div>;
   }
 
   return <div className="mx-auto max-w-5xl space-y-5">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <Link to="/mafia" className="text-sm font-bold text-moss-muted">← Mafia</Link>
+        <Link to="/mafia" className="text-sm font-bold text-muted">← Mafia</Link>
         <h1 className="mt-1 text-4xl font-extrabold tracking-tight">Room {state.code}</h1>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <span className={'rounded-full px-3 py-1 text-xs font-bold ' + (status === 'connected' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800')}>
+        <span className={'rounded-full px-3 py-1 text-xs font-bold ' + (status === 'connected' ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning')}>
           {status === 'connected' ? 'Connected' : status === 'replaced' ? 'Session replaced' : 'Reconnecting…'}
         </span>
         {status !== 'connected' && <button type="button" className={secondary} onClick={() => window.location.reload()}>Reconnect now</button>}
@@ -143,7 +143,7 @@ function ConnectedRoom({ code, token }: { code: string; token: string }) {
     </header>
 
     <NarrationControl state={state} status={status} />
-    {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">{error}</p>}
+    {error && <p role="alert" className="rounded-xl border border-danger-line bg-danger-soft p-3 text-sm font-semibold text-danger">{error}</p>}
 
     {state.phase === 'lobby' && <Lobby state={state} send={send} disabled={pending || status !== 'connected'} />}
     {state.phase !== 'lobby' && state.phase !== 'game_over' && <Game state={state} send={send} disabled={pending || status !== 'connected'} />}
@@ -289,7 +289,7 @@ function NarrationControl({ state, status }: { state: Snapshot; status: string }
     <div className={(state.phase === 'lobby' ? 'hidden ' : '') + 'flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-paper px-4 py-3'}>
       <div>
         <p className="font-bold">Game announcements</p>
-        <p className="text-xs text-moss-muted">{enabled
+        <p className="text-xs text-muted">{enabled
           ? 'This device will speak public game announcements.'
           : 'Announcements are muted on this device. You can enable them at any time.'}</p>
       </div>
@@ -318,7 +318,7 @@ function Lobby({ state, send, disabled }: { state: Snapshot; send: (command: Com
       <section className={panel}>
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-xl font-extrabold">Players</h2>
-          <span className="text-sm text-moss-muted">{state.players.length}/{MAX_PLAYERS}</span>
+          <span className="text-sm text-muted">{state.players.length}/{MAX_PLAYERS}</span>
         </div>
         <p className="my-4 text-4xl font-extrabold tracking-[0.2em]">{state.code}</p>
         <button className={secondary + ' w-full'} onClick={() => void copyInvite()}>{copied ? 'Invite link copied' : 'Copy invite link'}</button>
@@ -327,9 +327,9 @@ function Lobby({ state, send, disabled }: { state: Snapshot; send: (command: Com
             <li key={player.id} className="flex items-center justify-between gap-3 py-3">
               <div className="min-w-0">
                 <p className="break-words font-semibold">{player.name}{player.id === state.self ? ' (you)' : ''}{player.id === state.hostId ? ' · Host' : ''}</p>
-                <p className="text-xs text-moss-muted">{player.online ? (player.ready ? 'Connected · Ready' : 'Connected · Not ready') : 'Absent · may reconnect'}</p>
+                <p className="text-xs text-muted">{player.online ? (player.ready ? 'Connected · Ready' : 'Connected · Not ready') : 'Absent · may reconnect'}</p>
               </div>
-              {host && player.id !== state.self && !player.online && <button disabled={disabled} className="shrink-0 text-sm font-bold text-red-700" onClick={() => send({ type: 'REMOVE_PLAYER', playerId: player.id })}>Remove</button>}
+              {host && player.id !== state.self && !player.online && <button disabled={disabled} className="shrink-0 text-sm font-bold text-danger" onClick={() => send({ type: 'REMOVE_PLAYER', playerId: player.id })}>Remove</button>}
             </li>
           ))}
         </ul>
@@ -337,7 +337,7 @@ function Lobby({ state, send, disabled }: { state: Snapshot; send: (command: Com
           <button className={me?.ready ? secondary + ' w-full' : primary + ' w-full'} disabled={disabled} onClick={() => send({ type: 'READY', ready: !me?.ready })}>
             {me?.ready ? 'Not ready' : 'I am ready'}
           </button>
-          <p className="mt-2 text-xs text-moss-muted">{state.readyCount} of {state.players.length} players marked ready. Only connected players are required to be ready to start.</p>
+          <p className="mt-2 text-xs text-muted">{state.readyCount} of {state.players.length} players marked ready. Only connected players are required to be ready to start.</p>
         </div>
       </section>
       <SettingsEditor state={state} send={send} disabled={disabled} />
@@ -345,7 +345,7 @@ function Lobby({ state, send, disabled }: { state: Snapshot; send: (command: Com
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-xl font-extrabold">Start game</h2>
-            <p className="mt-1 text-sm text-moss-muted">At least {MIN_PLAYERS} players are required. Everyone connected must be ready.</p>
+            <p className="mt-1 text-sm text-muted">At least {MIN_PLAYERS} players are required. Everyone connected must be ready.</p>
           </div>
           <button className={primary} disabled={disabled || !state.canStart} onClick={() => send({ type: 'START' })}>Start Mafia</button>
         </div>
@@ -393,11 +393,11 @@ function SettingsEditor({ state, send, disabled }: { state: Snapshot; send: (com
       <div className="space-y-3">
         <label className="flex items-start gap-3 text-sm">
           <input className="mt-1" type="checkbox" checked={settings.includeWitch} disabled={!state.isHost || disabled || (state.players.length < 7 && !settings.includeWitch)} onChange={event => update({ includeWitch: event.target.checked })} />
-          <span><strong>Include Witch</strong><span className="block text-xs text-moss-muted">Available from 7 players. Can nullify one role's power each night.</span></span>
+          <span><strong>Include Witch</strong><span className="block text-xs text-muted">Available from 7 players. Can nullify one role's power each night.</span></span>
         </label>
         <label className="flex items-start gap-3 text-sm">
           <input className="mt-1" type="checkbox" checked={settings.includeSuicideBomber} disabled={!state.isHost || disabled || (state.players.length < 8 && !settings.includeSuicideBomber)} onChange={event => update({ includeSuicideBomber: event.target.checked })} />
-          <span><strong>Include Suicide Bomber</strong><span className="block text-xs text-moss-muted">Available from 8 players. Can detonate once during discussion.</span></span>
+          <span><strong>Include Suicide Bomber</strong><span className="block text-xs text-muted">Available from 8 players. Can detonate once during discussion.</span></span>
         </label>
       </div>
       <label className="block text-sm font-bold">Night action duration (seconds)
@@ -408,7 +408,7 @@ function SettingsEditor({ state, send, disabled }: { state: Snapshot; send: (com
       </label>
       <label className="flex items-start gap-3 text-sm">
         <input className="mt-1" type="checkbox" checked={settings.restrictConsecutiveTargets} disabled={!state.isHost || disabled} onChange={event => update({ restrictConsecutiveTargets: event.target.checked })} />
-        <span><strong>Prevent consecutive-night targeting</strong><span className="block text-xs text-moss-muted">A night-action role or Mafia team cannot select the same target on consecutive nights.</span></span>
+        <span><strong>Prevent consecutive-night targeting</strong><span className="block text-xs text-muted">A night-action role or Mafia team cannot select the same target on consecutive nights.</span></span>
       </label>
       <label className="block text-sm font-bold">God personality
         <select
@@ -421,14 +421,14 @@ function SettingsEditor({ state, send, disabled }: { state: Snapshot; send: (com
             <option key={pack.id} value={pack.id}>{pack.label}</option>
           ))}
         </select>
-        <span className="mt-1 block text-xs font-normal text-moss-muted">Sets the voice tone and witty narration style for game announcements. Packs marked (18+) include explicit language.</span>
+        <span className="mt-1 block text-xs font-normal text-muted">Sets the voice tone and witty narration style for game announcements. Packs marked (18+) include explicit language.</span>
       </label>
       {state.isHost && <div className="space-y-2 border-t border-line pt-4">
         <button className={primary + ' w-full'} disabled={disabled || !valid || !changed} onClick={() => send({ type: 'CONFIGURE', settings })}>Save settings</button>
-        <p className="text-xs text-moss-muted">Changing settings clears every player's ready status. The group must mark ready again.</p>
-        {!valid && <p className="text-xs font-semibold text-red-700">Check the Mafia count and timer ranges before saving.</p>}
+        <p className="text-xs text-muted">Changing settings clears every player's ready status. The group must mark ready again.</p>
+        {!valid && <p className="text-xs font-semibold text-danger">Check the Mafia count and timer ranges before saving.</p>}
       </div>}
-      <p className="text-xs text-moss-muted">At least one Villager must remain. Settings are locked after the game starts.</p>
+      <p className="text-xs text-muted">At least one Villager must remain. Settings are locked after the game starts.</p>
     </section>
   );
 }
@@ -437,23 +437,23 @@ function Game({ state, send, disabled }: { state: Snapshot; send: (command: Comm
   const player = state.players.find(candidate => candidate.id === state.self);
   return (
     <div className="space-y-4">
-      <section className={panel + ' flex flex-wrap items-center justify-between gap-3'}>
+      <section className="rounded-3xl border border-game-line bg-game game-panel p-5 sm:p-7 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold text-moss-muted">Your secret character</p>
-          <h2 className="mt-1 text-3xl font-extrabold">{state.myRole ? roleLabels[state.myRole] : 'Assigned'}</h2>
-          <p className="mt-1 text-sm text-moss-muted">{player?.alive ? 'You are alive.' : 'You have been eliminated. You may continue watching the game.'}</p>
+          <p className="text-sm font-semibold text-muted">Your secret character</p>
+          <h2 className="mt-1 text-3xl font-extrabold text-game-accent">{state.myRole ? roleLabels[state.myRole] : 'Assigned'}</h2>
+          <p className="mt-1 text-sm text-muted">{player?.alive ? 'You are alive.' : 'You have been eliminated. You may continue watching the game.'}</p>
         </div>
-        <div className="text-right text-sm text-moss-muted">
+        <div className="text-right text-sm text-muted">
           <p>Night {state.nightNumber || 1}</p>
           <p>{state.players.filter(person => person.alive).length} alive</p>
         </div>
       </section>
-      {state.myRole === 'DETECTIVE' && state.myInvestigationResult && <section className="rounded-2xl border border-blue-200 bg-blue-50 p-4">
-        <p className="text-xs font-bold uppercase tracking-wide text-blue-800">Private investigation result</p>
-        <p className="mt-1 text-2xl font-extrabold text-blue-950">
+      {state.myRole === 'DETECTIVE' && state.myInvestigationResult && <section className="rounded-2xl border border-info-line bg-info-soft p-4">
+        <p className="text-xs font-bold uppercase tracking-wide text-info">Private investigation result</p>
+        <p className="mt-1 text-2xl font-extrabold text-info">
           {state.myInvestigationResult === 'MAFIA' ? 'Mafia' : state.myInvestigationResult === 'NOT_MAFIA' ? 'Not Mafia' : 'Your powers were nullified'}
         </p>
-        <p className="mt-1 text-xs text-blue-800">Only you can see this result. It is never spoken aloud.</p>
+        <p className="mt-1 text-xs text-info">Only you can see this result. It is never spoken aloud.</p>
       </section>}
       {state.phase === 'night' && state.night && <NightPanel state={state} send={send} disabled={disabled} />}
       {state.phase === 'discussion' && <DiscussionPanel state={state} send={send} disabled={disabled} />}
@@ -485,12 +485,12 @@ function NightPanel({ state, send, disabled }: { state: Snapshot; send: (command
     <section className={panel + ' space-y-4'}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-bold uppercase tracking-wide text-moss-muted">Night {night.number}</p>
+          <p className="text-xs font-bold uppercase tracking-wide text-muted">Night {night.number}</p>
           <h2 className="mt-1 text-2xl font-extrabold">{night.status === 'starting' ? 'Game starting' : night.status === 'opening' ? 'Night begins' : (roleLabels[night.step] ?? night.step) + ' phase'}</h2>
         </div>
         <div className="rounded-xl bg-paper px-4 py-2 text-center">
           <p className="text-2xl font-extrabold tabular-nums">{seconds}s</p>
-          <p className="text-[11px] font-semibold text-moss-muted">{timerLabel}</p>
+          <p className="text-[11px] font-semibold text-muted">{timerLabel}</p>
         </div>
       </div>
       {night.status === 'starting' && <p className="rounded-xl bg-paper p-3 text-sm">The game is starting. Get ready to close your eyes.</p>}
@@ -499,7 +499,7 @@ function NightPanel({ state, send, disabled }: { state: Snapshot; send: (command
       {night.status === 'confirming' && <p className="rounded-xl bg-paper p-3 text-sm font-semibold">The role has been told to go to sleep. Moving to the next role.</p>}
       {night.status === 'inactive' && <p className="rounded-xl bg-paper p-3 text-sm">This role has no living player. The game is moving through its inactive-role delay.</p>}
       {night.status === 'active' && isActor && night.step === 'MAFIA' && <>
-        <p className="text-sm text-moss-muted">Discuss with the other Mafia players. Vote on your phone. You may change your vote until anyone finalizes a unique leader.</p>
+        <p className="text-sm text-muted">Discuss with the other Mafia players. Vote on your phone. You may change your vote until anyone finalizes a unique leader.</p>
         {night.mafiaTally && <div className="rounded-xl bg-paper p-3">
           <p className="mb-2 text-sm font-bold">Team vote tally</p>
           {night.mafiaTally.length ? night.mafiaTally.map(item => (
@@ -507,18 +507,18 @@ function NightPanel({ state, send, disabled }: { state: Snapshot; send: (command
               <span>{state.players.find(player => player.id === item.targetId)?.name ?? 'Player'}</span>
               <strong>{item.count}</strong>
             </div>
-          )) : <p className="text-sm text-moss-muted">No votes submitted.</p>}
+          )) : <p className="text-sm text-muted">No votes submitted.</p>}
         </div>}
         <TargetChoices state={state} excludedTarget={previousTarget} selectedTarget={night.myMafiaVote} label="Choose your Mafia vote" disabled={disabled || night.status !== 'active'} onChoose={targetId => send({ type: 'MAFIA_VOTE', targetId })}/>
         <button className={primary + ' w-full'} disabled={disabled || !night.canFinalizeKill} onClick={() => send({ type: 'FINALIZE_KILL' })}>Finalize Kill</button>
-        {!night.canFinalizeKill && <p className="text-xs text-moss-muted">Finalization becomes available when one living player has the unique highest vote count. A tie keeps it disabled.</p>}
+        {!night.canFinalizeKill && <p className="text-xs text-muted">Finalization becomes available when one living player has the unique highest vote count. A tie keeps it disabled.</p>}
       </>}
       {night.status === 'active' && isActor && night.step !== 'MAFIA' && <>
-        <p className="text-sm text-moss-muted">{night.step === 'WITCH' ? 'Choose one living player to spell. You cannot target yourself.' : night.step === 'DETECTIVE' ? 'Choose one living player to investigate. Your result is private.' : 'Choose one living player to protect. You may protect yourself.'}</p>
+        <p className="text-sm text-muted">{night.step === 'WITCH' ? 'Choose one living player to spell. You cannot target yourself.' : night.step === 'DETECTIVE' ? 'Choose one living player to investigate. Your result is private.' : 'Choose one living player to protect. You may protect yourself.'}</p>
         <TargetChoices state={state} excludedTarget={previousTarget} selectedTarget={undefined} label="Choose a target" disabled={disabled || night.status !== 'active'} excludeSelf={night.step === 'WITCH'} onChoose={targetId => send({ type: 'NIGHT_ACTION', targetId })}/>
       </>}
-      {night.status === 'active' && !isActor && <p className="rounded-xl bg-paper p-3 text-sm text-moss-muted">{state.isAlive ? 'Wait quietly while the active character takes their turn.' : 'You are eliminated and cannot take actions.'}</p>}
-      {state.settings.restrictConsecutiveTargets && previousTarget && <p className="text-xs text-moss-muted">Your previous target is unavailable this night.</p>}
+      {night.status === 'active' && !isActor && <p className="rounded-xl bg-paper p-3 text-sm text-muted">{state.isAlive ? 'Wait quietly while the active character takes their turn.' : 'You are eliminated and cannot take actions.'}</p>}
+      {state.settings.restrictConsecutiveTargets && previousTarget && <p className="text-xs text-muted">Your previous target is unavailable this night.</p>}
     </section>
   );
 }
@@ -550,7 +550,7 @@ function TargetChoices({
           return <button
             type="button"
             key={player.id}
-            className={(selectedTarget === player.id ? 'border-moss bg-[#e3eedb]' : 'border-line bg-white') + ' rounded-xl border px-3 py-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-35'}
+            className={(selectedTarget === player.id ? 'border-selection-line bg-selection' : 'border-line bg-surface') + ' rounded-xl border px-3 py-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-35'}
             disabled={disabled || blocked}
             onClick={() => onChoose(player.id)}
           >
@@ -579,21 +579,21 @@ function DiscussionPanel({ state, send, disabled }: { state: Snapshot; send: (co
     <section className={panel + ' space-y-4'}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-bold uppercase tracking-wide text-moss-muted">Discussion</p>
+          <p className="text-xs font-bold uppercase tracking-wide text-muted">Discussion</p>
           <h2 className="mt-1 text-2xl font-extrabold">Discuss and vote</h2>
         </div>
         <div className="rounded-xl bg-paper px-4 py-2 text-center">
           <p className="text-2xl font-extrabold tabular-nums">{discussion.warningSent ? 'Done' : seconds + 's'}</p>
-          <p className="text-[11px] font-semibold text-moss-muted">{discussion.warningSent ? 'Warning announced' : 'Warning timer'}</p>
+          <p className="text-[11px] font-semibold text-muted">{discussion.warningSent ? 'Warning announced' : 'Warning timer'}</p>
         </div>
       </div>
-      <p className="text-sm text-moss-muted">Voting is open now. You may change your vote or abstain at any time until the host proceeds. Your ballot is private in this initial version.</p>
+      <p className="text-sm text-muted">Voting is open now. You may change your vote or abstain at any time until the host proceeds. Your ballot is private in this initial version.</p>
       {state.isAlive && <div className="space-y-3">
         <p className="text-sm font-bold">Vote to eliminate</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {alive.map(player => (
             <button type="button" key={player.id} disabled={disabled} onClick={() => send({ type: 'DISCUSSION_VOTE', targetId: player.id })}
-              className={(discussion.myVote === player.id ? 'border-moss bg-[#e3eedb]' : 'border-line bg-white') + ' rounded-xl border px-3 py-3 text-sm font-bold disabled:opacity-40'}>
+              className={(discussion.myVote === player.id ? 'border-selection-line bg-selection' : 'border-line bg-surface') + ' rounded-xl border px-3 py-3 text-sm font-bold disabled:opacity-40'}>
               {player.name}{discussion.myVote === player.id ? ' ✓' : ''}
             </button>
           ))}
@@ -601,14 +601,14 @@ function DiscussionPanel({ state, send, disabled }: { state: Snapshot; send: (co
         <button className={secondary + ' w-full'} disabled={disabled || !discussion.myVote} onClick={() => send({ type: 'DISCUSSION_VOTE', targetId: null })}>Abstain / remove vote</button>
       </div>}
       {state.canDetonate && <>
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
-          <h3 className="font-extrabold text-amber-950">Suicide Bomber ability</h3>
-          <p className="mt-1 text-sm text-amber-900">Choose any other living player. Announce aloud to the group that you are taking someone with you, revealing yourself as the Bomber, then confirm below. The app will not speak the detonation.</p>
+        <div className="rounded-2xl border border-warning-line bg-warning-soft p-4">
+          <h3 className="font-extrabold text-warning">Suicide Bomber ability</h3>
+          <p className="mt-1 text-sm text-warning">Choose any other living player. Announce aloud to the group that you are taking someone with you, revealing yourself as the Bomber, then confirm below. The app will not speak the detonation.</p>
           <select className={field + ' mt-3'} value={bomberTarget} disabled={disabled} onChange={event => setBomberTarget(event.target.value)}>
             <option value="">Choose a target</option>
             {alive.filter(player => player.id !== state.self).map(player => <option key={player.id} value={player.id}>{player.name}</option>)}
           </select>
-          <button className="mt-3 w-full rounded-xl bg-amber-800 px-4 py-3 font-bold text-white disabled:opacity-40" disabled={disabled || !bomberTarget} onClick={() => {
+          <button className="mt-3 w-full rounded-xl bg-warning-solid px-4 py-3 font-bold text-on-warning disabled:opacity-40" disabled={disabled || !bomberTarget} onClick={() => {
             if (window.confirm('This eliminates you and ' + (state.players.find(player => player.id === bomberTarget)?.name ?? 'the selected player') + '. Have you announced yourself to the group?')) {
               send({ type: 'DETONATE', targetId: bomberTarget });
               setBomberTarget('');
@@ -616,12 +616,12 @@ function DiscussionPanel({ state, send, disabled }: { state: Snapshot; send: (co
           }}>Confirm detonation</button>
         </div>
       </>}
-      {state.myRole === 'SUICIDE_BOMBER' && !state.canDetonate && <p className="text-xs text-moss-muted">The Bomber ability has already been used or is unavailable.</p>}
+      {state.myRole === 'SUICIDE_BOMBER' && !state.canDetonate && <p className="text-xs text-muted">The Bomber ability has already been used or is unavailable.</p>}
       {state.isHost && <div className="border-t border-line pt-4">
         <button className={primary + ' w-full'} disabled={disabled || !state.canProceed} onClick={() => send({ type: 'PROCEED' })}>Proceed to next round</button>
-        <p className="mt-2 text-xs text-moss-muted">This closes voting and resolves the round. Eliminating a player requires strictly more than half of all living players.</p>
+        <p className="mt-2 text-xs text-muted">This closes voting and resolves the round. Eliminating a player requires strictly more than half of all living players.</p>
       </div>}
-      {!state.isHost && <p className="text-sm font-semibold text-moss-muted">Waiting for the host to close discussion.</p>}
+      {!state.isHost && <p className="text-sm font-semibold text-muted">Waiting for the host to close discussion.</p>}
     </section>
   );
 }
@@ -633,10 +633,10 @@ function PlayerList({ state }: { state: Snapshot }) {
       <ul className="mt-3 grid gap-2 sm:grid-cols-2">
         {state.players.map(player => (
           <li key={player.id} className="flex items-center justify-between gap-3 rounded-xl bg-paper px-3 py-2">
-            <span className={'min-w-0 truncate text-sm font-semibold ' + (!player.alive ? 'text-moss-muted line-through' : '')}>
+            <span className={'min-w-0 truncate text-sm font-semibold ' + (!player.alive ? 'text-muted line-through' : '')}>
               {player.name}{player.id === state.self ? ' (you)' : ''}
             </span>
-            <span className="shrink-0 text-right text-xs text-moss-muted">
+            <span className="shrink-0 text-right text-xs text-muted">
               {!player.online ? 'Absent' : player.alive ? 'Alive' : 'Eliminated'}
               {player.role ? ' · ' + roleLabels[player.role] : ''}
             </span>
@@ -651,9 +651,9 @@ function GameOver({ state, send, disabled }: { state: Snapshot; send: (command: 
   return (
     <section className={panel + ' space-y-5'}>
       <div className="text-center">
-        <p className="text-xs font-bold uppercase tracking-wide text-moss-muted">Game over</p>
+        <p className="text-xs font-bold uppercase tracking-wide text-muted">Game over</p>
         <h2 className="mt-2 text-4xl font-extrabold">{state.winner === 'TOWN' ? 'Town wins!' : 'Mafia wins!'}</h2>
-        <p className="mt-2 text-sm text-moss-muted">Characters from the completed game are revealed. Anyone joining now receives a character in the next game.</p>
+        <p className="mt-2 text-sm text-muted">Characters from the completed game are revealed. Anyone joining now receives a character in the next game.</p>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         {state.players.map(player => (
@@ -664,7 +664,7 @@ function GameOver({ state, send, disabled }: { state: Snapshot; send: (command: 
         ))}
       </div>
       {state.isHost ? <button className={primary + ' w-full'} disabled={disabled} onClick={() => send({ type: 'REMATCH' })}>Start rematch</button> :
-        <p className="text-center text-sm text-moss-muted">Waiting for the host to start a rematch.</p>}
+        <p className="text-center text-sm text-muted">Waiting for the host to start a rematch.</p>}
     </section>
   );
 }

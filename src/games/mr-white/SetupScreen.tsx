@@ -16,7 +16,7 @@ function countOptions(max: number) {
   return Array.from({ length: max + 1 }, (_, count) => <option key={count} value={count}>{count}</option>);
 }
 
-const selectClass = 'w-full rounded-xl border border-line bg-white px-4 py-3 text-sm font-semibold';
+const selectClass = 'w-full rounded-xl border border-line bg-surface px-4 py-3 text-sm font-semibold';
 
 export function SetupScreen({ profile, onStart }: {
   profile: Profile;
@@ -62,12 +62,12 @@ export function SetupScreen({ profile, onStart }: {
 
   return (
     <section className="mx-auto w-full max-w-2xl">
-      <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl">Set up Mr. White</h1>
+      <h1 className="text-4xl font-extrabold tracking-tight text-game-accent sm:text-5xl">Set up Mr. White</h1>
       <form onSubmit={submit} className="mt-6 space-y-5">
-        <div className="rounded-3xl border border-line bg-white p-5 sm:p-7">
+        <div className="rounded-3xl border border-game-line bg-surface game-panel p-5 sm:p-7">
           <div className="flex items-center justify-between gap-4">
             <h2 className="text-xl font-bold tracking-tight">Players</h2>
-            <label className="flex items-center gap-2 text-sm font-semibold text-moss">
+            <label className="flex items-center gap-2 text-sm font-semibold text-secondary">
               <span>Count</span>
               <select aria-label="Player count" value={playerCount} onChange={event => resize(Number(event.target.value))} className="rounded-xl border border-line bg-paper px-3 py-2 text-sm font-semibold">
                 {Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => i + MIN_PLAYERS).map(count => <option key={count} value={count}>{count}</option>)}
@@ -83,42 +83,42 @@ export function SetupScreen({ profile, onStart }: {
               />
             ))}
           </div>
-          <p className="mt-3 text-xs text-moss-muted">Previously used names are saved on this device and offered as suggestions.</p>
+          <p className="mt-3 text-xs text-muted">Previously used names are saved on this device and offered as suggestions.</p>
         </div>
 
-        <div className="rounded-3xl border border-line bg-white p-5 sm:p-7">
+        <div className="rounded-3xl border border-game-line bg-surface game-panel p-5 sm:p-7">
           <h2 className="mb-4 text-xl font-bold tracking-tight">Roles</h2>
           <div className="grid grid-cols-3 gap-2 sm:gap-4">
-            <div className="rounded-2xl bg-[#e3eedb] p-3 sm:p-4">
-              <span className="text-xs font-semibold text-moss">Civilians</span>
+            <div className="rounded-2xl bg-success-soft p-3 sm:p-4">
+              <span className="text-xs font-semibold text-secondary">Civilians</span>
               <div className="mt-2 text-3xl font-extrabold tabular-nums">{Math.max(0, civilians)}</div>
-              <span className="text-xs text-moss-muted">Automatic</span>
+              <span className="text-xs text-muted">Automatic</span>
             </div>
-            <label className="rounded-2xl bg-[#f6e0c6] p-3 sm:p-4">
-              <span className="text-xs font-semibold text-moss">Undercover</span>
-              <select aria-label="Undercover count" value={undercoverCount} onChange={event => setUndercoverCount(Number(event.target.value))} className="mt-2 w-full rounded-lg border border-[#e4caaa] bg-white/70 px-2 py-2 text-lg font-bold">
+            <label className="rounded-2xl bg-warning-soft p-3 sm:p-4">
+              <span className="text-xs font-semibold text-secondary">Undercover</span>
+              <select aria-label="Undercover count" value={undercoverCount} onChange={event => setUndercoverCount(Number(event.target.value))} className="mt-2 w-full rounded-lg border border-warning-line bg-surface/70 px-2 py-2 text-lg font-bold">
                 {countOptions(playerCount)}
               </select>
             </label>
             <label className="rounded-2xl border border-line bg-paper p-3 sm:p-4">
-              <span className="text-xs font-semibold text-moss">Mr. White</span>
-              <select aria-label="Mr. White count" value={whiteCount} onChange={event => setWhiteCount(Number(event.target.value))} className="mt-2 w-full rounded-lg border border-line bg-white px-2 py-2 text-lg font-bold">
+              <span className="text-xs font-semibold text-secondary">Mr. White</span>
+              <select aria-label="Mr. White count" value={whiteCount} onChange={event => setWhiteCount(Number(event.target.value))} className="mt-2 w-full rounded-lg border border-line bg-surface px-2 py-2 text-lg font-bold">
                 {countOptions(playerCount)}
               </select>
             </label>
           </div>
-          <p className={`mt-3 text-sm ${roleIssue ? 'font-medium text-red-700' : 'text-moss-muted'}`} role={roleIssue ? 'alert' : undefined}>
+          <p className={`mt-3 text-sm ${roleIssue ? 'font-medium text-danger' : 'text-muted'}`} role={roleIssue ? 'alert' : undefined}>
             {roleIssue || 'Each opposing role count can be zero, but there must be at least one opponent.'}
           </p>
         </div>
 
-        <div className="rounded-3xl border border-line bg-white p-5 sm:p-7">
+        <div className="rounded-3xl border border-game-line bg-surface game-panel p-5 sm:p-7">
           <h2 className="mb-4 text-xl font-bold tracking-tight">Word bank</h2>
           <fieldset>
             <legend className="mb-2 text-sm font-semibold">Difficulty</legend>
             <div className="grid grid-cols-3 gap-2">
               {DIFFICULTIES.map(level => (
-                <label key={level} className={`relative cursor-pointer rounded-xl border px-2 py-3 text-center text-sm font-bold capitalize focus-within:ring-2 focus-within:ring-coral focus-within:ring-offset-2 ${difficulty === level ? 'border-moss bg-[#e3eedb] text-ink' : 'border-line bg-white text-moss-muted'}`}>
+                <label key={level} className={`relative cursor-pointer rounded-xl border px-2 py-3 text-center text-sm font-bold capitalize focus-within:ring-2 focus-within:ring-brand focus-within:ring-offset-2 focus-within:ring-offset-paper ${difficulty === level ? 'border-selection-line bg-selection text-ink' : 'border-line bg-surface text-muted'}`}>
                   <input className="absolute inset-0 h-full w-full cursor-pointer opacity-0" type="radio" name="difficulty" value={level} checked={difficulty === level} onChange={() => { setDifficulty(level); setCategory('all'); }} />
                   {level}
                 </label>
@@ -133,8 +133,8 @@ export function SetupScreen({ profile, onStart }: {
         </div>
 
         <div className="space-y-2">
-          {issue && <p role="status" className="text-center text-sm text-moss-muted">{issue}</p>}
-          <button type="submit" disabled={Boolean(issue)} className="w-full rounded-2xl bg-moss px-5 py-4 text-center font-bold text-white transition-colors hover:bg-ink disabled:cursor-not-allowed disabled:bg-line disabled:text-moss-muted">Start game</button>
+          {issue && <p role="status" className="text-center text-sm text-muted">{issue}</p>}
+          <button type="submit" disabled={Boolean(issue)} className="w-full rounded-2xl bg-primary px-5 py-4 text-center font-bold text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-line disabled:text-muted">Start game</button>
         </div>
       </form>
     </section>

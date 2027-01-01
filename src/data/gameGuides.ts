@@ -36,7 +36,7 @@ export const GAME_GUIDES: Record<string, GameGuide> = {
     summary: "Everyone gets a secret word or role. Give one-word clues, spot the impostors, and try not to reveal too much.",
     objective: "Civilians try to identify every impostor. Undercover players try to blend in until their side can take over. Mr. White has no word at all—but gets one chance to guess the Civilian word when eliminated.",
     playPath: "/mr-white",
-    heroClass: "border-[#cbd8c6] bg-[#e3eedb] text-moss",
+    heroClass: "border-game-line bg-game text-ink game-panel",
     sections: [
       {
         title: "Set up the game",
@@ -136,7 +136,7 @@ export const GAME_GUIDES: Record<string, GameGuide> = {
     summary: "Write secret cards, split into two teams, then describe, hint and act out the same bowl of cards across three clue modes.",
     objective: "Score more points than the opposing team by getting your teammates to guess as many secret cards as possible.",
     playPath: "/fishbowl",
-    heroClass: "border-[#c5d6eb] bg-[#e4edf8] text-[#31547b]",
+    heroClass: "border-game-line bg-game text-ink game-panel",
     sections: [
       {
         title: "Create a room and choose settings",
@@ -229,7 +229,7 @@ export const GAME_GUIDES: Record<string, GameGuide> = {
     summary: "Everyone can see your secret identity except you. Ask yes-or-no questions, use the clues you learn, and try to guess yourself.",
     objective: "Be the first to correctly identify your own secret word. Successful guessers earn ranks while the remaining players keep trying.",
     playPath: "/who-am-i",
-    heroClass: "border-[#e2c5a1] bg-[#fcf0df] text-[#80582d]",
+    heroClass: "border-game-line bg-game text-ink game-panel",
     sections: [
       {
         title: "Create a room and configure the game",
@@ -306,7 +306,7 @@ export const GAME_GUIDES: Record<string, GameGuide> = {
     summary: "Secret teams, night-time abilities and daytime voting. Work out who belongs to the Mafia before they gain control.",
     objective: "Town wins by eliminating every Mafia member. Mafia wins when the living Mafia members equal or outnumber all living non-Mafia players.",
     playPath: "/mafia",
-    heroClass: "border-[#e2c5a1] bg-[#fcf0df] text-[#80582d]",
+    heroClass: "border-game-line bg-game text-ink game-panel",
     sections: [
       {
         title: "How a game is hosted",

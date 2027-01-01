@@ -15,6 +15,15 @@ A collection of fun, easy-to-play party games for friends, family, and get-toget
 | ❓ **Who Am I?** | 2–30 | Choose a category, let your friends secretly suggest words, and ask yes-or-no questions to guess your identity first. [Full rules](docs/games/who-am-i.md) |
 | 🌙 **Mafia** | 5–30 | Join a room, receive a secret role, and use night actions, discussion and voting to eliminate the opposing team. The app acts as the moderator. [Full rules](docs/games/mafia.md) |
 
+## Themes
+
+- **Retro Pop (light)** — the default theme, with a warm cream background, pastel game cards and bold outlines.
+- **After Hours (dark)** — a deep violet background, individually tinted game cards and bright lime actions.
+
+Use the sun/moon icon in the top-right corner of any page to switch themes, including during an active game. Your preference is saved locally in your browser and applies to the homepage, rules, setup, lobbies, gameplay and results across all four games.
+
+Theme colors are defined as semantic Tailwind CSS v4 tokens in `src/index.css`, with shared colors and per-game accents.
+
 ## Feedback
 
 Use **Give feedback** on the homepage to open an email to the maintainers in your email client. If you enjoy the games, you can also star the project on GitHub.
