@@ -29,7 +29,7 @@ export type WinContribution = 'MAFIA' | 'NON_MAFIA';
 export type AbilityStatus = 'AVAILABLE' | 'USED' | 'NULLIFIED' | 'UNUSED' | 'INACTIVE';
 export type GamePhase = 'lobby' | 'night' | 'discussion' | 'game_over';
 export type NightStep = 'WITCH' | 'MAFIA' | 'DETECTIVE' | 'DOCTOR';
-export type StageStatus = 'active' | 'confirming' | 'inactive';
+export type StageStatus = 'announcing' | 'active' | 'confirming' | 'inactive';
 export type Winner = 'TOWN' | 'MAFIA';
 
 export interface GameSettings {
@@ -66,6 +66,8 @@ export interface NightState {
   step: NightStep;
   status: StageStatus;
   stageStartedAt: number;
+  /** Public ROLE_WAKE event that the host must finish narrating before the stage clock starts. */
+  wakeEventId: number;
   deadline: number | null;
   transitionAt: number | null;
   witchTargetId?: string;
@@ -126,6 +128,7 @@ export type Command =
   | { type: 'READY'; ready: boolean }
   | { type: 'CONFIGURE'; settings: GameSettings }
   | { type: 'START' }
+  | { type: 'NARRATION_COMPLETE'; eventId: number }
   | { type: 'NIGHT_ACTION'; targetId: string }
   | { type: 'MAFIA_VOTE'; targetId: string }
   | { type: 'FINALIZE_KILL' }
@@ -150,6 +153,7 @@ export interface NightSnapshot {
   step: NightStep;
   status: StageStatus;
   stageStartedAt: number;
+  wakeEventId: number;
   deadline: number | null;
   transitionAt: number | null;
   /** Mafia-only aggregate tally. Never includes individual ballots. */
