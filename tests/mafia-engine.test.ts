@@ -244,7 +244,6 @@ test('host keeps Proceed control after elimination; host handover happens after 
   room.phase = 'discussion';
   room.discussion = { startedAt: 100, warningDeadline: 120_100, warningSent: false, votes: {}, bomberUsed: false };
   assert.equal(project(room, room.hostId, online, 200).canProceed, true);
-  applyCommand(room, room.hostId, { type: 'PROCEED' }, 300, online, fixedRandom);
 
   const hostId = room.hostId;
   handleDisconnect(room, hostId, 1_000);
