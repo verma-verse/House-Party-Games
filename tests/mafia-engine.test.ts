@@ -323,7 +323,8 @@ test('host keeps Proceed control after elimination; host handover happens after 
   assert.equal(advanceClock(room, 30_999, new Set(room.players.slice(1).map(p => p.id)), fixedRandom), false);
   assert.equal(room.hostId, hostId);
   assert.equal(advanceClock(room, 31_000, new Set(room.players.slice(1).map(p => p.id)), fixedRandom), true);
-  assert.equal(room.hostId, room.players[0].id);
+  assert.equal(room.hostId, room.players[1].id);
+  assert.ok(room.formerHostIds.includes(hostId));
   handleReconnect(room, hostId);
   assert.equal(room.hostId, room.players[1].id, 'A former host cannot reclaim host after handover');
 });
@@ -335,6 +336,19 @@ test('host leaving between games transfers to earliest connected player or first
   applyCommand(room, oldHost, { type: 'LEAVE' }, 100, online);
   assert.equal(room.players.some(player => player.id === oldHost), false);
   assert.equal(room.hostId, room.players[1].id);
+
+  const timedOut = makeRoom(5);
+  const timedOutHost = timedOut.room.hostId;
+  for (const player of timedOut.room.players) timedOut.online.delete(player.id);
+  handleDisconnect(timedOut.room, timedOutHost, 1_000);
+  assert.equal(advanceClock(timedOut.room, 31_000, timedOut.online, fixedRandom), true);
+  assert.equal(timedOut.room.hostId, '');
+  timedOut.online.add(timedOutHost);
+  assert.equal(claimHostIfMissing(timedOut.room, timedOut.online, 31_100), false, 'the former host cannot reclaim after the grace period');
+  const laterPlayer = timedOut.room.players[1];
+  timedOut.online.add(laterPlayer.id);
+  assert.equal(claimHostIfMissing(timedOut.room, timedOut.online, 31_200), true);
+  assert.equal(timedOut.room.hostId, laterPlayer.id);
 
   const second = makeRoom(5);
   const formerHost = second.room.hostId;
