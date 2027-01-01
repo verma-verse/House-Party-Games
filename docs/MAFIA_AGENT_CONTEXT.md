@@ -2,7 +2,7 @@
 
 > **Purpose:** Handoff context for future agents and developers working on the Mafia game in House Party Games. Read this before proposing or changing implementation.
 >
-> **Current status:** The first application implementation is committed and verified by GitHub Actions on commit `c67a9f2eafcd4b8b271839b132e2b0c8c9e6d6a9` ([run #53116565673](https://github.com/verma-verse/House-Party-Games/actions/runs/53116565673)): frontend and Worker typechecks passed, all 55 unit tests passed, the five-client local Worker/WebSocket integration test passed, and the Vite production build passed. The game has not yet been deployed or manually playtested across real devices. Do not describe it as production-ready.
+> **Current status:** The initial Mafia implementation and the four game guides are merged into `main` (PR [#1](https://github.com/verma-verse/House-Party-Games/pull/1)). This document is the source of truth for the agreed Mafia behavior. The current narration design uses server-owned fixed announcement windows and independent per-device playback; older host-acknowledged narration behavior is superseded. CI does not replace manual cross-device/browser audio playtesting, and the game must not be described as production-ready until that is completed.
 
 ## 1. Project and repository
 
@@ -49,9 +49,9 @@ Mr. White is a local pass-and-play game and is a useful reference for game-speci
 
 ### MVP use case
 
-Players are physically sitting together. Each person uses their own phone. The host's device is the only public speaker for narration, preventing echo and duplicate announcements.
+Each person uses their own phone. Every device can play public game announcements independently through its local browser speech synthesis. At game start, the host's device has announcements enabled by default and all other players' devices are muted by default. Each player can change only their own device preference during the game.
 
-Remote play is a future possibility and must not complicate the first version unnecessarily.
+People in the same physical room should use their judgment about how many devices have sound enabled to avoid duplicate audio and echo. Remote players can enable announcements on their own devices. No microphone or in-app voice-chat feature is part of this design.
 
 ### Moderator-free principle
 
@@ -73,8 +73,9 @@ Do not use an LLM or an AI agent to decide game outcomes. Use a deterministic, t
 Keep narration separate from game rules:
 - The engine emits structured events and authoritative state changes.
 - A narration controller maps public events/phases to authored scripts.
-- Only the designated host device plays public speech.
-- Other devices receive state events and render private or public UI as authorized.
+- Each connected player device may play public speech according to its own local sound preference.
+- The host starts with sound enabled; other players start muted. Host handover reapplies those defaults to the new and former host.
+- Devices receive the same public events, but playback preference is local and is never sent to the server.
 
 Private information must never be spoken by the narrator.
 
@@ -234,28 +235,24 @@ The narrator should announce:
 - Everyone wake up / morning.
 - Public night outcome.
 
-### Wake-up narration handshake and active role window
+### Server-timed announcements and active role windows
 
-The Night action duration is configured once in game settings but applied separately to each active role operation. It is a hard server-authoritative deadline, and it does not begin when the engine emits the wake-up event.
+Night progression is entirely server-authoritative. Speech playback is presentation only: no player device acknowledges narration, and no device can delay or start a game timer.
 
-For every configured role stage:
-1. The engine enters an `announcing` state and emits that role's public `ROLE_WAKE` event. No action is accepted and no action/transition countdown is running yet.
-2. The host device plays the authored wake-up prompt. When browser speech synthesis reports that the utterance has finished (`onend`), the host sends `NARRATION_COMPLETE` with the exact wake event ID.
-3. The server accepts that acknowledgement only from the current host and only for the current role's pending wake event.
-4. If at least one living eligible holder exists, the server changes the stage to `active` and starts the full configured Night action duration from the acknowledgement time.
-5. If the role was configured but all holders are eliminated, the server starts the random 5–15 second inactive-role transition only after the wake-up prompt completes. No action is accepted.
-6. After a valid Witch, Detective or Doctor action, the existing 3-second confirmation interval runs. Mafia uses the full configured action window for discussion, voting and manual finalization. When a stage ends, the role sleep event is narrated before the next role's wake-up prompt; the next role's clock waits for that next prompt to finish.
+Every night follows these fixed timing rules:
 
-The host can explicitly choose **Continue without narration** if speech playback is unavailable or must be skipped. This uses the same host-only, event-ID-checked server acknowledgement. If the host disconnects or hands over control while a wake-up is pending, the stage remains paused until the current host completes or skips that prompt.
+1. The engine emits `NIGHT_STARTED` and enters an `opening` state for `NIGHT_START_BUFFER_MS = 3,000` ms. The public script tells everyone to close their eyes. This buffer occurs every night and separates the close-eyes cue from the first role call.
+2. After the opening buffer, the engine finds the first role in the configured sequence. A role omitted from the assigned roster is skipped silently, with no wake cue, sleep cue or delay.
+3. Every configured role enters `announcing` and emits `ROLE_WAKE`. Its fixed `ROLE_ANNOUNCEMENT_WINDOW_MS = 3,000` ms begins at the event timestamp. No action is accepted during this window.
+4. At the end of that fixed window, if a living eligible holder exists, the server changes the stage to `active` and starts the full configured Night action duration from the server deadline. This happens whether the announcement was heard, muted, interrupted, unsupported or still playing on any device.
+5. If the role was configured but all holders are eliminated, the server emits the role's `ROLE_SLEEP` event at the end of the wake-up window and starts the existing random 5–15-second inactive-role delay. The sleep announcement plays during this delay; it does not add another delay.
+6. A valid Witch, Detective or Doctor action, and a successful Mafia Finalize Kill, immediately enter the existing 3-second `confirming` interval and emit `ROLE_SLEEP` at its start. When the interval ends, the next configured role's wake-up window begins.
+7. If an active role's action deadline expires without a valid action, the engine uses the same 3-second sleep/confirmation interval. Mafia still needs an explicit Finalize Kill before its action deadline; a plurality alone is not enough.
+8. After the Doctor's transition completes, night actions resolve and the morning/discussion events are emitted.
 
-### Active role window
+The opening buffer, role announcement windows, action deadlines, confirmation windows and inactive-role delays are stored as server timestamps and advanced by Durable Object alarms. Client countdowns are visual only. Delayed Worker alarms must catch up from the scheduled transition timestamps rather than extending the players' configured action time.
 
-- A living eligible role holder gets the full configured action window, measured from completion of the role's wake-up narration.
-- No valid submitted action before the deadline means that ability does not take effect that night.
-- For Witch, Detective and Doctor, a valid submitted action causes a 3-second confirmation interval before the go-to-sleep narration and next role.
-- For Mafia, the full configured window is used for private team discussion, voting and manual finalization. It does not end early merely because all Mafia members have voted.
-- Mafia must have a unique plurality and a living Mafia member must press Finalize Kill before the deadline. A tie, no votes, or an unfinalized plurality at timeout produces no kill.
-- A successful Mafia finalization waits 3 seconds, narrates that Mafia should go to sleep, and advances to Detective after the next wake-up narration has completed.
+The first-night close-eyes phrase combines the former game-start and night-start announcements. Do not speak both `GAME_STARTED` and `NIGHT_STARTED` as separate opening cues.
 
 ### Configured but eliminated role
 
@@ -339,18 +336,19 @@ The consecutive-night target restriction is another configurable pre-game settin
 
 ## 9. Narration and privacy
 
-- Host's device is the only public audio output.
-- All other player devices remain silent for narration.
+- Every connected player device can play public announcements locally when that device's sound preference is enabled.
+- At game start the host is enabled by default and all other players are muted by default. Preferences are per-device, not room settings, and can be changed at any time during the game.
+- A player who enables sound hears future announcements only; old events are not replayed.
 - The MVP is for players physically together.
 - No public narration may reveal role identity, private actions or Detective results, except that the Suicide Bomber voluntarily reveals their own role when announcing a detonation.
 - At game end, reveal every player's role. Other eliminated players' roles remain hidden until the game ends.
 - The Detective's nullification/investigation feedback is private UI, not spoken. A valid Detective selection is evaluated immediately and appears only in that Detective's own snapshot.
-- The host's role timer starts only after the host device finishes speaking the matching wake-up prompt and sends the event-ID-checked completion acknowledgement. If speech is unavailable, the host may explicitly continue without narration.
+- Server timers never wait for speech playback or a client acknowledgement. Each night has a 3-second close-eyes buffer, followed by a fixed 3-second window for every configured role's wake-up instruction. The action timer starts at the end of that server window.
 - Mafia and Doctor are not told when their abilities are nullified; their actions simply fail.
 - The Suicide Bomber's own role is publicly revealed at detonation because they announce themselves; the target's role remains secret.
 - Suicide Bomber's detonation is announced by the player, not spoken by the app.
 
-Implementation note: browser text-to-speech with authored scripts is a reasonable MVP option. Audio permission, device selection, voice selection and playback recovery still need design. Never let the narration controller decide game outcomes.
+Implementation note: browser text-to-speech with authored scripts is the MVP. Each device owns its local playback queue and preference. Priority 1 events are `NIGHT_STARTED`, `ROLE_WAKE` and `ROLE_SLEEP`; they immediately interrupt lower-priority informational speech and discard stale queued informational speech on that device. Ordinary morning, elimination, discussion, warning and result announcements use lower priority and must never delay game progression. Never let the narration controller decide game outcomes. Browser audio-permission recovery and voice/language selection remain separate UX concerns.
 
 ## 10. Host continuity, reconnection and rematches
 
@@ -363,7 +361,7 @@ Implementation note: browser text-to-speech with authored scripts is a reasonabl
 - If nobody else is connected at expiry, leave the room temporarily hostless. The first eligible player to reconnect can claim host.
 - A former host whose grace period expired is excluded from becoming host again until the next game, even when no successor was connected at the deadline.
 - A former host who reconnects after handover returns as an ordinary player until the next game.
-- New host becomes the only narration speaker and must explicitly enable audio on their device.
+- On host handover, the new host device defaults to announcements enabled and the former host device defaults to muted. The host has no exclusive narration or timer responsibility.
 
 ### Disconnection, absentees and room expiry
 
@@ -392,10 +390,10 @@ Use the existing Fishbowl multiplayer implementation as the platform reference, 
 - `wrangler.api.jsonc`: add a new Durable Object binding and migration without renaming or changing existing Fishbowl/Who Am I bindings.
 - `src/games/mafia/`: lobby, setup, role reveal, night action, discussion, results and rematch UI.
 - `src/games/mafia/narration/scripts.ts`: authored public narration phrases kept separate from game logic.
-- `src/games/mafia/narration/controller.ts`: host-device-only speech playback adapter. The first implementation uses the browser SpeechSynthesis API; recorded audio and voice/language selection remain future work.
+- `src/games/mafia/narration/controller.ts`: per-device browser SpeechSynthesis playback adapter with cancellation support. Recorded audio and voice/language selection remain future work.
 - `src/games/mafia/client.ts`: uses the existing shared multiplayer client with the `mafia` API namespace. The room page supports auto-reconnect and a manual reconnect action.
 - `tests/mafia-engine.test.ts`: deterministic unit tests for role distribution, Mafia finalization, nullification, parity, target restrictions, Bomber, discussion majority, host continuity and rematches.
-- `tests/mafia.integration.mjs`: initial WebSocket integration coverage for room creation/join, five clients, ready/start, private role assignments and role leakage. This has not yet been run against a live local Worker.
+- `tests/mafia.integration.mjs`: WebSocket integration coverage for room creation/join, five clients, ready/start, private role assignments, role leakage and server-timed night announcements.
 - `.github/workflows/ci.yml`: GitHub Actions verification for frontend/Worker typechecks, unit tests and production frontend build.
 
 ### State machine
@@ -404,7 +402,7 @@ The implemented high-level phases are:
 
 `LOBBY -> NIGHT -> DISCUSSION -> GAME_OVER`
 
-The night sub-state iterates the configured roles in the order `WITCH -> MAFIA -> DETECTIVE -> DOCTOR`. A role omitted from the assigned roster is skipped without narration or delay. Each configured role enters `ANNOUNCING`; the current host must acknowledge completion of that role's wake-up narration before the engine starts the role's action deadline or its 5–15-second inactive-role transition. A valid Witch, Mafia, Detective or Doctor stage then uses its action window/confirmation behavior as configured. After discussion resolution, transition to `GAME_OVER` if a team has won; otherwise begin the next `NIGHT`. A completed game can transition to `LOBBY` for a rematch within the same room code with a fresh game ID.
+The night sub-state first enters `OPENING` for a 3-second close-eyes buffer, then iterates configured roles in the order `WITCH -> MAFIA -> DETECTIVE -> DOCTOR`. A role omitted from the assigned roster is skipped without narration or delay. Each configured role enters `ANNOUNCING` for a fixed 3-second server window; at its end, the engine starts the role's configured action deadline or, when every holder is eliminated, emits the sleep cue and starts the 5–15-second inactive-role delay. A valid action or action timeout enters a 3-second `CONFIRMING` transition that emits the role sleep cue at its start. The next role's announcement begins when that transition ends. After discussion resolution, transition to `GAME_OVER` if a team has won; otherwise begin the next `NIGHT`. A completed game can transition to `LOBBY` for a rematch within the same room code with a fresh game ID.
 
 There is no separate voting phase. Discussion and town voting are concurrent. Host's Proceed to next round command closes discussion and resolves votes.
 
@@ -417,20 +415,22 @@ A tied top vote or no votes keeps finalization unavailable. Timeout without manu
 ### Server authority, projection and time
 
 - Server owns the canonical game state, random role assignment, all timers, action deadlines, vote resolution, target restrictions and victory checks.
-- The host's `NARRATION_COMPLETE` command is accepted only for the current pending `ROLE_WAKE` event ID. It starts the configured active-role deadline or the inactive-role delay; clients never start these timers locally.
+- `NIGHT_STARTED`, `ROLE_WAKE`, `ROLE_SLEEP`, action deadlines and transition timestamps are advanced by the server. No narration-completion command exists; clients never start or extend these timers locally.
 - Timers must survive Worker restarts using Durable Object storage and alarms; client clocks are presentation-only and derive from server timestamps.
 - Public snapshots, player-private snapshots and host controls are separate projections. The host must not receive full secret state simply because they are host.
-- Only the current host device plays public narration. New host must explicitly enable audio after a handover.
+- Each device independently plays public narration when its local sound preference is enabled. The host defaults on and other players default off; host handover reapplies those defaults.
 - Use an explicit room/game identifier so rematches reset game state without changing the room code.
 
 ### Narration
 
 Use a separate scripts file and controller:
-- Structured engine events drive narration; scripts never decide game outcomes.
-- Public scripts cover night start, configured-role wake/sleep cues, morning, discussion start and discussion warning.
-- The host-only narration controller resolves each speech event when playback ends. A completed `ROLE_WAKE` is acknowledged to the server with its event ID; a cancelled/failed utterance is not acknowledged. The host may use the explicit continue-without-narration control as a fallback.
+- Structured public engine events drive authored narration; scripts never decide game outcomes.
+- Time-critical priority events are `NIGHT_STARTED`, `ROLE_WAKE` and `ROLE_SLEEP`. They interrupt currently playing lower-priority speech and discard queued lower-priority items so they are spoken immediately.
+- Lower-priority informational events include morning/outcome, public elimination, discussion start, discussion warning, no-elimination and game-over announcements. They may queue locally, but can never delay the server's phase transitions or action timers.
+- Each device has its own playback queue and sound preference. The host defaults to enabled when the game starts; every other player defaults to muted. Preferences are local and never sent to the Worker.
+- Enabling sound during a game starts with future public events only. Do not replay the event history or the currently active announcement.
+- On host handover, the new host defaults to enabled and the former host defaults to muted. The host does not own or acknowledge narration.
 - Private results (Detective investigation/nullification, role cards and private actions) are never passed to the public narrator.
-- Only the host device owns an active public playback queue. Host handover invalidates the former speaker and requires the new host to opt in/enable audio.
 - Suicide Bomber announces their own detonation verbally; the app does not speak a detonation announcement.
 
 ### Current implementation inventory
@@ -463,7 +463,7 @@ Verification status:
   - `npm run typecheck` — passed.
   - `npm run typecheck:worker` — passed.
   - `npm test` — 58 passed, 0 failed.
-  - `npm run test:integration:mafia` — passed against a local Wrangler Worker using five WebSocket clients; now also verifies the host's event-ID-based wake-up narration acknowledgement starts the role timer.
+  - `npm run test:integration:mafia` — passed against a local Wrangler Worker using five WebSocket clients; the then-current version verified the host's event-ID-based wake-up narration acknowledgement started the role timer. This historical behavior is superseded by server-owned announcement windows.
   - `npm run build` — passed.
 - Still needed: manual multi-device playtesting and a deployment/staging smoke test. The integration test does not cover every night/discussion/Bomber/host-handover scenario or real browser speech playback across devices.
 - CI's `npm ci` reported 3 high-severity dependency audit findings, and the Node runtime emitted a `url.parse()` deprecation warning from the toolchain. Review both separately; do not run `npm audit fix --force` without checking the upgrade impact.
@@ -489,14 +489,14 @@ Do not introduce PostgreSQL, Redis, Kafka or microservices for this MVP. Use Clo
 - Mafia night target is the unique plurality of Mafia votes; a top-vote tie means no kill.
 - Repeated or retried commands must not cause duplicate eliminations or double resolution. Use action IDs/versioning or equivalent idempotent handling.
 - Phase transitions and deadlines must survive Worker/room restarts using durable server-side state and alarms, not only browser timers.
-- Host speaker output must not be duplicated on other devices.
-- Private information must never be sent to the host speaker narration.
+- Each player's local narration preference must not be broadcast or treated as game state.
+- Private information must never be sent to public narration.
 
 ## 13. Remaining product/operational details
 
 The core game rules and main implementation architecture are settled. Keep these details configurable or isolated while implementation proceeds:
 
-1. Exact narration phrase catalogue, voice/language, recording format and browser audio-permission recovery.
+1. Exact narration phrase catalogue, voice/language, recording format and browser audio-permission recovery. The announcement timing and priority policy are settled.
 2. Whether the UI should visually discourage Detective self-investigation (the allowed action returns Not Mafia).
 3. Whether the host should retain the initial UI control to remove an absent player during setup. Absent players currently do not block the connected group from starting.
 4. Exact room idle TTL and cleanup policy. The current implementation uses a 12-hour idle expiry after all clients disconnect; this is an operational default.
@@ -511,6 +511,7 @@ The exact phrase catalogue and audio selection must not block engine work. The M
 - Additional optional characters.
 - Remote play with players in different locations.
 - Alternative narration voices or recorded audio.
+- Shared audio routing into third-party meeting platforms; for now, announcements play locally on each opted-in device.
 - Spectator mode, game history and other enhancements.
 
 Keep the character and ability model extensible, but do not implement future roles before their rules are agreed.

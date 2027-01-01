@@ -12,8 +12,8 @@ The first version is designed for people physically sitting together:
 
 - Each player uses their own phone to see their private role and submit actions.
 - The room host is also a player. Creating a room does not make someone the God or give them access to secret roles.
-- The host's device is the only device that plays the public narration, preventing duplicate audio and echo.
-- Everyone else's device displays the relevant game updates.
+- Every player's device can play public announcements independently.
+- The host starts with announcements enabled; other players start muted. Each player controls sound on their own device and can enable or mute it during the game.
 - Private information, including a Detective's result, is shown only on the relevant player's device and is never read aloud.
 
 Remote play is a possible later extension, not part of the first version.
@@ -45,6 +45,10 @@ A game has 5–30 players. Every game has exactly one Doctor and one Detective, 
 - The maximum Mafia count is therefore the total player count minus Doctor, Detective, any selected Witch and Suicide Bomber, and one required Villager.
 
 The host chooses these settings before starting the game.
+
+### Voice announcements
+
+Announcements are controlled independently on each device; this is not a room setting. When the game starts, the host's device has announcements enabled by default and everyone else's devices are muted by default. Any player can change their own preference during the game. Enabling sound does not replay earlier announcements. On host handover, the new host defaults to enabled and the former host defaults to muted.
 
 ### Mafia
 
@@ -170,28 +174,32 @@ The host may enter any value within the allowed range; there are no preset incre
 
 If an active character does not submit an action before their hard night deadline, that ability does not take effect that night.
 
-When Witch, Detective or Doctor submits a valid action, the game waits 3 seconds, tells that character to go to sleep, and proceeds to the next character. Mafia uses the full configured action window for discussion, voting and manual finalization; it does not end early just because everyone has voted. After Finalize Kill is pressed, the game waits 3 seconds, tells Mafia to go to sleep, and proceeds. If the timer expires without finalization, there is no Mafia kill.
+Every night begins with a 3-second eyes-closed buffer after the "Everyone, close your eyes" announcement. Each configured role then receives a fixed 3-second wake-up announcement window; the configured action timer starts when that window ends, regardless of whether a device actually finishes speaking.
 
-If a role is absent from the game or all holders of that role are eliminated, the God still calls that role. The game uses a short, randomized transition delay of 5–15 seconds rather than the full action window. No action is accepted during this delay.
+When Witch, Detective or Doctor submits a valid action, the game immediately announces that the character should go to sleep and reuses the existing 3-second confirmation interval before proceeding. Mafia uses the full configured action window for discussion, voting and manual finalization; it does not end early just because everyone has voted. After Finalize Kill is pressed, the same 3-second sleep/confirmation interval is used. If any role's action timer expires, the game also emits the sleep announcement and uses that same 3-second transition before proceeding. No additional sleep delay is added.
+
+If a role was configured but all holders have been eliminated, the game still announces wake-up and then sleep. The existing randomized 5–15-second inactive-role delay starts after the 3-second wake-up window; the sleep announcement plays during that delay. A role omitted from the roster is skipped entirely, with no wake-up cue, sleep cue or delay. No action is accepted during an inactive-role delay.
 
 ## 5. Night sequence
 
-The God follows this fixed order every night:
+Every night begins with "Everyone, close your eyes." The server then waits 3 seconds before making the first configured role call. This small eyes-closed buffer happens on every night.
 
-1. Witch
-2. Mafia
-3. Detective
-4. Doctor
+The God follows this fixed role order every night:
 
-The God calls every role in this sequence whether or not that role is present in the game. Suicide Bomber is not part of the night sequence.
+1. Witch — only if included in the roster.
+2. Mafia.
+3. Detective.
+4. Doctor.
 
-For an active role, the God asks the character to wake up and perform their action. The game accepts only valid actions from living players who have the relevant role and only during that role's action window.
+A role omitted from the roster is skipped entirely. A configured role is still called if all its holders have been eliminated. Suicide Bomber is not part of the night sequence.
 
-When the action is submitted, the game waits for the brief confirmation interval, tells the character to go to sleep, and moves to the next role. If the action window expires without a valid selection, the ability is unused that night.
+Each configured role receives a 3-second wake-up announcement window. Its action timer starts at the end of that server-controlled window, whether or not anyone's device has finished speaking. The game accepts only valid actions from living players who have the relevant role and only during that role's action window.
 
-For a role that is absent or has no living holder, the God still makes the call and the application waits for a random 5–15 second transition delay. No action can be taken.
+When a valid action is submitted, the character is told to go to sleep immediately and the existing 3-second confirmation interval runs before the next role. The same sleep/confirmation interval runs when an action times out. No device's speech completion can delay game progression.
 
-After Doctor's turn, the night actions are resolved and the God announces that morning has arrived. The public announcement reports the outcome without revealing private role information or a Detective's result.
+For a configured role with no living holder, the wake-up window is followed by the sleep announcement and the existing random 5–15-second inactive-role delay. The sleep announcement plays during that delay; no action can be taken.
+
+After Doctor's transition completes, night actions are resolved and morning is announced. The public announcement reports the outcome without revealing private role information or a Detective's result.
 
 ## 6. Night-action resolution and restrictions
 
@@ -288,17 +296,20 @@ If neither condition is met, the game continues.
 
 ## 9. Narration and device behaviour
 
-The narrator is the automated God. The first version is designed for players in the same physical location.
+Public announcements are spoken locally by each player's browser when that device's sound preference is enabled.
 
-- Public narration plays only on the host's device.
-- Other devices receive synchronized visual state updates but do not play public narration.
-- The God announces sleep, role wake-ups, go-to-sleep instructions, morning, discussion start and the discussion warning.
-- All night roles are called every night in the fixed order, even if absent or eliminated.
-- An absent or inactive role uses a randomized 5–15 second transition delay.
-- Private information is displayed only on the relevant player's device. It is never read aloud.
+- At game start, the host's device is enabled by default and every other player's device is muted by default.
+- Each player can enable or mute announcements on their own device during the game. This preference is not a room setting.
+- Enabling sound does not replay earlier announcements. The device starts with future public events.
+- Time-critical announcements (everyone close your eyes, role wake-up and role go-to-sleep cues) interrupt any lower-priority speech on that device and take priority over queued informational announcements.
+- Morning/outcome, public elimination, discussion start, discussion warning, no-elimination and game-over announcements are informational. They never pause or delay the game engine.
+- The host has no exclusive narration responsibility, and the game never waits for any device to finish speaking.
+- Private information is displayed only on the relevant player's device and is never read aloud.
 - Suicide Bomber announces the detonation themselves and thereby reveals their own role; the application updates all devices without speaking a detonation announcement.
 - At the end of the game, all players' roles are revealed, including roles of players eliminated earlier. The Bomber's role may already have been revealed at detonation.
 
+Devices may use different browser voices or speaking speeds. A player who has sound enabled should use headphones when needed to avoid echo in a remote meeting.
+ 
 ## 10. Operational details and remaining design work
 
 ### Host continuity
@@ -311,7 +322,7 @@ If the host disconnects:
 3. If they do not reconnect, host responsibilities transfer to the earliest-joined eligible connected player.
 4. If nobody else is connected when the grace period expires, the room temporarily has no host. The first eligible player to reconnect takes over.
 5. The former host cannot reclaim host privileges during that game, even if they reconnect after the handover.
-6. The new host's device becomes the narration device and must have audio enabled.
+6. The new host's device defaults to announcements enabled, and the former host's device defaults to muted. Neither device controls server timers or narration progression.
 
 A disconnected player can reconnect using their existing room session; they remain an absentee and are not automatically eliminated. If they miss an action deadline, that action is unused. The current room implementation expires a room after 12 hours without room activity once everyone has disconnected; this is an operational default and may change with deployment.
 
