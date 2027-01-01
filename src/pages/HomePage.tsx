@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { PageShell } from '../components/PageShell';
+import { CommunityFooter } from '../components/CommunityFooter';
 import { MR_WHITE } from '../games/mr-white/paths';
 import { getStorage, loadGame } from '../lib/storage';
 
@@ -15,7 +16,7 @@ export function HomePage() {
   }
 
   return (
-    <PageShell>
+    <PageShell footer={<CommunityFooter />}>
       <section className="pb-8 sm:pb-12">
         <h1 className="max-w-3xl text-5xl font-extrabold leading-[0.98] tracking-[-0.065em] sm:text-7xl">
           Good company.<br />Better games.

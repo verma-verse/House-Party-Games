@@ -7,8 +7,12 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/feedback"]
   },
+  // Feedback recipients and sender are configured as Worker secrets, never in the client.
+  "send_email": [{ "name": "FEEDBACK_EMAIL" }],
+  "ratelimits": [{ "name": "FEEDBACK_RATE_LIMIT", "namespace_id": "6751001", "simple": { "limit": 6, "period": 60 } }],
   // Keep the legacy class and binding from the accidental API deployment.
   // The frontend does not invoke it; removing the class requires an explicit
   // destructive migration. The real multiplayer server uses wrangler.api.jsonc.

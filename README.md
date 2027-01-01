@@ -15,6 +15,10 @@ A collection of fun, easy-to-play party games for friends, family, and get-toget
 | ❓ **Who Am I?** | 2–30 | Choose a category, let your friends secretly suggest words, and ask yes-or-no questions to guess your identity first. [Full rules](docs/games/who-am-i.md) |
 | 🌙 **Mafia** | 5–30 | Join a room, receive a secret role, and use night actions, discussion and voting to eliminate the opposing team. The app acts as the moderator. [Full rules](docs/games/mafia.md) |
 
+## Feedback
+
+The homepage has a feedback form and a GitHub support link. See [feedback setup](docs/feedback.md) for Cloudflare email configuration.
+
 ## More games coming soon!
 
 Bring your friends, pick a game, and let the fun begin.

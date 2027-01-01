@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 
-export function PageShell({ children, onEndGame, storageOkay = true, deviceLabel }: {
+export function PageShell({ children, onEndGame, storageOkay = true, deviceLabel, footer }: {
   children: ReactNode;
   onEndGame?: () => void;
   storageOkay?: boolean;
   deviceLabel?: string;
+  footer?: ReactNode;
 }) {
   const isHome = useLocation().pathname === '/';
   return (
@@ -28,6 +29,7 @@ export function PageShell({ children, onEndGame, storageOkay = true, deviceLabel
         {!storageOkay && <p role="status" className="mx-auto mb-5 max-w-2xl rounded-xl border border-[#e4caaa] bg-[#fbeddc] p-3 text-sm text-[#7f3a28]">Browser storage is unavailable. Changes may be lost if you refresh.</p>}
         {children}
       </main>
+      {footer}
     </div>
   );
 }
