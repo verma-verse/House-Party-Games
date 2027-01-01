@@ -2,7 +2,7 @@
 
 > **Purpose:** Handoff context for future agents and developers working on the Mafia game in House Party Games. Read this before proposing or changing implementation.
 >
-> **Current status:** Core requirements are sufficiently defined to begin implementation. Build the deterministic engine and tests first, then the Durable Object/WebSocket room and player UI. Product details explicitly listed as open remain configurable or isolated; do not silently change agreed rules.
+> **Current status:** Initial application implementation has been committed: shared types, deterministic engine, Mafia Durable Object/API, React room/game UI, host-only narration scripts, and unit/integration test files. The tests and builds have not yet been executed in the current editing environment. Do not describe the game as production-ready or deployed until verification and deployment are complete.
 
 ## 1. Project and repository
 
@@ -338,7 +338,7 @@ Implementation note: browser text-to-speech with authored scripts is a reasonabl
 - If they do not reconnect, transfer host responsibilities to the earliest-joined connected player.
 - If the former host reconnects after handover, they remain an ordinary player until a later game.
 - The new host becomes the only narration speaker and must enable audio on their device.
-- If nobody is connected, wait for a player to reconnect before host-controlled progression can continue.
+- If nobody is connected, the room remains dormant only until its idle expiry (currently 12 hours since the last room activity). Reconnection before expiry restores the room; after expiry the room and session are removed.
 
 ### Disconnection, absentees and room lifecycle
 
@@ -376,11 +376,11 @@ Use the existing Fishbowl multiplayer implementation as the platform reference, 
 
 ### State machine
 
-The main flow is:
+The implemented high-level phases are:
 
-`LOBBY -> GAME_SETUP -> ROLE_REVEAL -> NIGHT -> WITCH_TURN -> MAFIA_TURN -> DETECTIVE_TURN -> DOCTOR_TURN -> DAWN -> DISCUSSION -> ROUND_RESOLUTION`
+`LOBBY -> NIGHT -> DISCUSSION -> GAME_OVER`
 
-After round resolution, transition to `GAME_OVER` if a team has won; otherwise begin the next `NIGHT`. A completed game can transition to `REMATCH_LOBBY` within the same room code with a fresh game ID.
+The current night sub-state tracks the ordered step `WITCH -> MAFIA -> DETECTIVE -> DOCTOR`, with an active deadline, a 3-second confirmation interval, or a 5–15-second inactive-role transition. After discussion resolution, transition to `GAME_OVER` if a team has won; otherwise begin the next `NIGHT`. A completed game can transition to `LOBBY` for a rematch within the same room code with a fresh game ID.
 
 There is no separate voting phase. Discussion and town voting are concurrent. Host's Proceed to next round command closes discussion and resolves votes.
 
@@ -388,7 +388,7 @@ Mafia's sub-flow is:
 
 `TEAM_DISCUSSION_AND_VOTING -> FINALIZE_KILL_AVAILABLE` (only when there is a unique plurality) `-> KILL_FINALIZED -> 3_SECOND_CONFIRMATION -> DETECTIVE_TURN`.
 
-A tied top vote or no votes keeps finalization unavailable. Timeout without manual finalization yields no kill.
+A tied top vote or no votes keeps finalization unavailable. Timeout without manual finalization yields no kill. The current implementation has no quorum: even one submitted ballot can be a unique leader and allow finalization. Mafia members can change their votes until any living Mafia member finalizes.
 
 ### Server authority, projection and time
 
@@ -407,6 +407,29 @@ Use a separate scripts file and controller:
 - Only the host device owns an active public playback queue. Host handover invalidates the former speaker and requires the new host to opt in/enable audio.
 - Suicide Bomber announces their own detonation verbally; the app does not speak a detonation announcement.
 
+### Current implementation inventory
+
+The first implementation is present in these files:
+
+- `shared/mafia.ts`
+- `worker/mafia-engine.ts`
+- `worker/mafia-room.ts`
+- `src/games/mafia/Mafia.tsx`
+- `src/games/mafia/client.ts`
+- `src/games/mafia/narration/scripts.ts`
+- `src/games/mafia/narration/controller.ts`
+- `tests/mafia-engine.test.ts`
+- `tests/mafia.integration.mjs`
+
+Integration commands:
+- `npm run typecheck`
+- `npm run typecheck:worker`
+- `npm test`
+- `npm run build`
+- Start the API with `npm run dev:worker`, then run `npm run test:integration:mafia`.
+
+These commands have not yet been run in the current editing environment. Review their results before treating the first implementation as verified.
+
 ### Deployment constraints
 
 Do not introduce PostgreSQL, Redis, Kafka or microservices for this MVP. Use Cloudflare Workers and Durable Objects already present in the repository. Preserve all existing game routes, room classes, namespace bindings, storage keys and behaviour.
@@ -420,6 +443,7 @@ Do not introduce PostgreSQL, Redis, Kafka or microservices for this MVP. Use Clo
 - Enforce the optional consecutive-target restriction server-side.
 - A player may detonate only once, only while alive, and only during discussion.
 - Detonation target must be another living player.
+- When the Bomber detonates, remove ballots submitted by the Bomber and the Bomber's target; retain ballots cast by all other living players, even if they target one of the two eliminated players.
 - Voting closes only when host requests round resolution; discussion timer expiry alone must not close voting.
 - Public elimination threshold is strict majority of the living count at resolution, not plurality.
 - Mafia night target is the unique plurality of Mafia votes; a top-vote tie means no kill.
