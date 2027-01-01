@@ -200,7 +200,7 @@ test('night order applies Witch nullification to Mafia, while Detective self-res
   applyCommand(room, doctor.id, { type: 'NIGHT_ACTION', targetId: villager.id }, 9_500, online);
   advanceClock(room, 12_500, online, fixedRandom);
 
-  assert.equal(villager.alive, true, 'Witch spelling Mafia suppresses the whole team's kill');
+  assert.equal(villager.alive, true, "Witch spelling Mafia suppresses the whole team's kill");
   assert.equal(detective.investigationResult, 'NOT_MAFIA');
   assert.equal(witch.abilityStatus, 'USED');
   assert.equal(mafia.abilityStatus, 'NULLIFIED');
