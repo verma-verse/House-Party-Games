@@ -7,13 +7,15 @@ import { RoomServer, body, json, errorText } from './room-server.ts';
 import { MafiaRoom } from './mafia-room.ts';
 import * as mrWhite from '../core/games/mr-white/room-engine.ts';
 import type { MrWhiteRoom as RoomState, MrWhiteCommand, MrWhiteSnapshot } from '../shared/mr-white.ts';
-export { MafiaRoom };
+import { PeerSignalingRoom } from './peer-signaling.ts';
+export { MafiaRoom, PeerSignalingRoom };
 
 interface Env {
   ROOMS: DurableObjectNamespace<FishbowlRoom>;
   WHO_AM_I_ROOMS: DurableObjectNamespace<WhoAmIRoom>;
   MAFIA_ROOMS: DurableObjectNamespace<MafiaRoom>;
   MR_WHITE_ROOMS: DurableObjectNamespace<MrWhiteRoom>;
+  PEER_ROOMS: DurableObjectNamespace<PeerSignalingRoom>;
   ALLOWED_ORIGINS: string;
 }
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -41,6 +43,27 @@ export default {
     if (!originAllowed(request, env)) return json({ error: 'Origin is not allowed.' }, 403);
     if (request.method === 'OPTIONS') return cors(new Response(null, { status: 204 }), request);
     try {
+      if (url.pathname === '/api/peer/rooms' && request.method === 'POST') {
+        const data = await request.text();
+        if (data.length > 1024) return cors(json({ error: 'Request too large.' }, 413), request);
+        const payload = JSON.parse(data);
+        for (let i = 0; i < 5; i++) {
+          const code = roomCode();
+          const response = await env.PEER_ROOMS.getByName(code).fetch('https://room.internal/create', {
+            method: 'POST', body: JSON.stringify({ publicKey: payload.publicKey, code }),
+          });
+          if (response.status !== 409) return cors(response, request);
+        }
+        return cors(json({ error: 'Could not allocate a peer room.' }, 503), request);
+      }
+      const peerRoute = url.pathname.match(/^\/api\/peer\/rooms\/([A-Z2-9]{6})\/(join|socket)$/);
+      if (peerRoute && ROOM_CODE.test(peerRoute[1])) {
+        const action = peerRoute[2];
+        if ((action === 'join' && request.method === 'POST') || (action === 'socket' && request.method === 'GET')) {
+          const response = await env.PEER_ROOMS.getByName(peerRoute[1]).fetch(new Request('https://room.internal/' + action, request));
+          return cors(response, request);
+        }
+      }
       const create = url.pathname.match(/^\/api\/(fishbowl|who-am-i|mafia|mr-white)\/rooms$/);
       if (create && request.method === 'POST') {
         const namespace = create[1] === 'who-am-i' ? env.WHO_AM_I_ROOMS : create[1] === 'mafia' ? env.MAFIA_ROOMS : create[1] === 'mr-white' ? env.MR_WHITE_ROOMS : env.ROOMS;

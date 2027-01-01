@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feat/p2p-runtime']
   pull_request:
     branches: [main]
 
@@ -38,5 +38,6 @@ jobs:
           done
           npm run test:integration:mafia
           npm run test:integration:mr-white
+          npm run test:integration:peer
       - name: Build frontend
         run: npm run build

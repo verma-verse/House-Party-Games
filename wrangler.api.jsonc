@@ -6,8 +6,8 @@
   "vars": { "ALLOWED_ORIGINS": "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173" },
   "previews": {
     "vars": { "ALLOWED_ORIGINS": "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173" },
-    "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "FishbowlRoom" }, { "name": "WHO_AM_I_ROOMS", "class_name": "WhoAmIRoom" }, { "name": "MAFIA_ROOMS", "class_name": "MafiaRoom" }, { "name": "MR_WHITE_ROOMS", "class_name": "MrWhiteRoom" }] }
+    "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "FishbowlRoom" }, { "name": "WHO_AM_I_ROOMS", "class_name": "WhoAmIRoom" }, { "name": "MAFIA_ROOMS", "class_name": "MafiaRoom" }, { "name": "MR_WHITE_ROOMS", "class_name": "MrWhiteRoom" }, { "name": "PEER_ROOMS", "class_name": "PeerSignalingRoom" }] }
   },
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "FishbowlRoom" }, { "name": "WHO_AM_I_ROOMS", "class_name": "WhoAmIRoom" }, { "name": "MAFIA_ROOMS", "class_name": "MafiaRoom" }, { "name": "MR_WHITE_ROOMS", "class_name": "MrWhiteRoom" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FishbowlRoom"] }, { "tag": "v2", "new_sqlite_classes": ["WhoAmIRoom"] }, { "tag": "v3", "new_sqlite_classes": ["MafiaRoom"] }, { "tag": "v4", "new_sqlite_classes": ["MrWhiteRoom"] }]
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "FishbowlRoom" }, { "name": "WHO_AM_I_ROOMS", "class_name": "WhoAmIRoom" }, { "name": "MAFIA_ROOMS", "class_name": "MafiaRoom" }, { "name": "MR_WHITE_ROOMS", "class_name": "MrWhiteRoom" }, { "name": "PEER_ROOMS", "class_name": "PeerSignalingRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FishbowlRoom"] }, { "tag": "v2", "new_sqlite_classes": ["WhoAmIRoom"] }, { "tag": "v3", "new_sqlite_classes": ["MafiaRoom"] }, { "tag": "v4", "new_sqlite_classes": ["MrWhiteRoom"] }, { "tag": "v5", "new_sqlite_classes": ["PeerSignalingRoom"] }]
 }
