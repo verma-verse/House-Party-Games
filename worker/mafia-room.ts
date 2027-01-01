@@ -11,7 +11,7 @@ import {
   joinRoom,
   nextAlarm,
   project,
-} from './mafia-engine.ts';
+} from '../core/games/mafia/engine.ts';
 
 interface Env {}
 interface Attachment { playerId?: string }

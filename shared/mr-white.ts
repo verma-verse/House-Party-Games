@@ -1,4 +1,4 @@
-import type { Difficulty, GameSession, Result, Role } from '../src/games/mr-white/types.ts';
+import type { Difficulty, GameSession, Result, Role } from '../core/games/mr-white/types.ts';
 
 export type MrWhiteSettings = { undercoverCount: number; whiteCount: number; difficulty: Difficulty; category: string };
 export const ROOM_DEFAULT_SETTINGS: MrWhiteSettings = { undercoverCount: 1, whiteCount: 0, difficulty: 'easy', category: 'all' };

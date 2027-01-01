@@ -1,11 +1,11 @@
 import { ROOM_CODE } from '../shared/fishbowl.ts';
 import type { Command, Room, Snapshot } from '../shared/fishbowl.ts';
-import * as fishbowl from './engine.ts';
-import * as who from './who-am-i.ts';
+import * as fishbowl from '../core/games/fishbowl/engine.ts';
+import * as who from '../core/games/who-am-i/engine.ts';
 import type { WhoRoom, WhoCommand, WhoSnapshot } from '../shared/who-am-i.ts';
 import { RoomServer, body, json, errorText } from './room-server.ts';
 import { MafiaRoom } from './mafia-room.ts';
-import * as mrWhite from './mr-white.ts';
+import * as mrWhite from '../core/games/mr-white/room-engine.ts';
 import type { MrWhiteRoom as RoomState, MrWhiteCommand, MrWhiteSnapshot } from '../shared/mr-white.ts';
 export { MafiaRoom };
 

@@ -1,17 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
-import { requireRule } from './engine.ts';
+import { requireRule } from '../core/games/fishbowl/engine.ts';
+import type { BaseRoom, RoomEngine } from '../core/runtime/engine.ts';
+export type { RoomEngine } from '../core/runtime/engine.ts';
 
 interface Attachment { playerId?: string }
-interface BasePlayer { id: string; token: string; name: string }
-interface BaseRoom { code: string; players: BasePlayer[]; expiresAt: number }
-export interface RoomEngine<R extends BaseRoom, C, S> {
-  createRoom(code: string, name: unknown, now: number): R;
-  joinRoom(room: R, name: unknown, now: number): BasePlayer;
-  applyCommand(room: R, playerId: string, command: C, now: number, online: Set<string>): void;
-  advanceClock(room: R, now: number, online: Set<string>): boolean;
-  nextAlarm(room: R): number;
-  project(room: R, self: string, online: Set<string>, now: number): S;
-}
 export const json = (data: unknown, status = 200) => Response.json(data, { status });
 export const errorText = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong.';
 export async function body(request: Request) {
