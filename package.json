@@ -17,7 +17,8 @@
     "deploy:worker": "wrangler deploy --config wrangler.api.jsonc",
     "test:integration": "node tests/fishbowl.integration.mjs",
     "deploy:frontend": "wrangler deploy --config wrangler.jsonc",
-    "test:integration:who": "node tests/who-am-i.integration.mjs"
+    "test:integration:who": "node tests/who-am-i.integration.mjs",
+    "test:integration:mafia": "node tests/mafia.integration.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",
