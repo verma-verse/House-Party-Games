@@ -1,6 +1,8 @@
 import {
   ACTION_CONFIRMATION_MS,
   DEFAULT_SETTINGS,
+  GAME_START_BUFFER_MS,
+  NARRATION_PACK_IDS,
   NIGHT_START_BUFFER_MS,
   ROLE_ANNOUNCEMENT_WINDOW_MS,
   HOST_RECONNECT_GRACE_MS,
@@ -62,12 +64,14 @@ export function validateSettings(value: unknown, playerCount: number): GameSetti
   requireRule(Number.isFinite(settings.nightActionSeconds) && settings.nightActionSeconds >= 10 && settings.nightActionSeconds <= 45, 'Night action duration must be between 10 and 45 seconds.');
   requireRule(Number.isFinite(settings.discussionMinutes) && settings.discussionMinutes >= 1 && settings.discussionMinutes <= 5, 'Discussion duration must be between 1 and 5 minutes.');
   requireRule(typeof settings.restrictConsecutiveTargets === 'boolean', 'Choose whether to restrict consecutive targets.');
+  const narrationPack = settings.narrationPack ?? 'classic';
+  requireRule(NARRATION_PACK_IDS.includes(narrationPack), 'Choose a valid God personality pack.');
   requireRule(playerCount >= MIN_PLAYERS && playerCount <= MAX_PLAYERS, 'Mafia supports 5–30 players.');
   requireRule(!settings.includeWitch || playerCount >= 7, 'The Witch can be included only with at least 7 players.');
   requireRule(!settings.includeSuicideBomber || playerCount >= 8, 'The Suicide Bomber can be included only with at least 8 players.');
   const fixedRoles = 2 + Number(settings.includeWitch) + Number(settings.includeSuicideBomber);
   requireRule(settings.mafiaCount <= playerCount - fixedRoles - 1, 'Leave at least one Villager after assigning the other roles.');
-  return { ...settings };
+  return { ...settings, narrationPack };
 }
 
 export function createRoom(code: string, name: unknown, now: number): Room {
@@ -179,7 +183,7 @@ function appendStageStart(room: Room, step: NightStep, now: number): void {
   emit(room, { type: 'ROLE_WAKE', role: step }, now);
 }
 
-function beginNight(room: Room, now: number): void {
+function beginNight(room: Room, now: number, waitForGameStart = false): void {
   for (const player of livingPlayers(room)) {
     if (player.role && hasNightPower(player.role)) player.abilityStatus = 'AVAILABLE';
   }
@@ -189,14 +193,16 @@ function beginNight(room: Room, now: number): void {
   room.night = {
     number: room.nightNumber,
     step: 'WITCH',
-    status: 'opening',
+    status: waitForGameStart ? 'starting' : 'opening',
     stageStartedAt: now,
     deadline: null,
-    transitionAt: now + NIGHT_START_BUFFER_MS,
+    transitionAt: now + (waitForGameStart ? GAME_START_BUFFER_MS : NIGHT_START_BUFFER_MS),
     mafiaVotes: {},
     mafiaFinalized: false,
   };
-  emit(room, { type: 'NIGHT_STARTED', night: room.nightNumber }, now);
+  if (!waitForGameStart) {
+    emit(room, { type: 'NIGHT_STARTED', night: room.nightNumber }, now);
+  }
 }
 
 function stageOrder(): NightStep[] {
@@ -334,7 +340,7 @@ function startGame(room: Room, now: number, online: Set<string>, random: () => n
   room.previousTargets = {};
   room.discussion = undefined;
   emit(room, { type: 'GAME_STARTED' }, now);
-  beginNight(room, now);
+  beginNight(room, now, true);
 }
 
 function handleDetonation(room: Room, player: Player, targetId: string, now: number): void {
@@ -576,6 +582,14 @@ export function advanceClock(
     while (room.phase === 'night' && room.night && transitions++ < 16) {
       const night = room.night;
       const transitionDue = night.transitionAt !== null && now >= night.transitionAt;
+      if (night.status === 'starting' && transitionDue) {
+        night.status = 'opening';
+        night.stageStartedAt = now;
+        night.transitionAt = now + NIGHT_START_BUFFER_MS;
+        emit(room, { type: 'NIGHT_STARTED', night: night.number }, now);
+        changed = true;
+        continue;
+      }
       if (night.status === 'opening' && transitionDue) {
         // Start the role announcement window when the server actually publishes
         // the role call, so a delayed alarm cannot consume the whole window.
@@ -628,7 +642,7 @@ export function nextAlarm(room: Room): number {
   const deadlines = [room.expiresAt, room.hostTransferDeadline ?? Infinity];
   if (room.phase === 'night' && room.night) {
     if (room.night.status === 'active' && room.night.deadline !== null) deadlines.push(room.night.deadline);
-    if (room.night.transitionAt !== null && ['opening', 'announcing', 'confirming', 'inactive'].includes(room.night.status)) deadlines.push(room.night.transitionAt);
+    if (room.night.transitionAt !== null && ['starting', 'opening', 'announcing', 'confirming', 'inactive'].includes(room.night.status)) deadlines.push(room.night.transitionAt);
   }
   if (room.phase === 'discussion' && room.discussion && !room.discussion.warningSent) deadlines.push(room.discussion.warningDeadline);
   return Math.min(...deadlines);

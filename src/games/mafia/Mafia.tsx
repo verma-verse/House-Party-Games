@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import type { Command, GameSettings, PublicEvent, Snapshot } from '../../../shared/mafia.ts';
+import type { Command, GameSettings, NarrationPackId, PublicEvent, Snapshot } from '../../../shared/mafia.ts';
 import { MAX_PLAYERS, MIN_PLAYERS, ROOM_CODE } from '../../../shared/mafia.ts';
 import { PageShell } from '../../components/PageShell';
 import { enterRoom, savedName, savedToken, useRoom } from './client';
+import { buildNarrationContext } from './narration/context';
 import { isTimeCriticalPublicEvent, speakPublicEvent, stopNarration } from './narration/controller';
+import { NARRATION_PACK_LIST } from './narration/packs';
 
 const primary = 'rounded-xl bg-ink px-5 py-3 font-bold text-white hover:bg-moss disabled:cursor-not-allowed disabled:opacity-40';
 const secondary = 'rounded-xl border border-line bg-white px-4 py-3 font-bold hover:bg-paper disabled:cursor-not-allowed disabled:opacity-40';
@@ -163,7 +165,9 @@ function NarrationControl({ state, status }: { state: Snapshot; status: string }
   const previousPhase = useRef(state.phase);
   const previousGameId = useRef(state.gameId);
   const previousHostId = useRef(state.hostId);
+  const stateRef = useRef(state);
   const maxEventId = state.publicEvents.reduce((max, event) => Math.max(max, event.id), 0);
+  stateRef.current = state;
   enabledRef.current = enabled;
   connectedRef.current = connected;
 
@@ -191,7 +195,14 @@ function NarrationControl({ state, status }: { state: Snapshot; status: string }
       currentEvent.current = null;
       generation.current += 1;
       stopNarration();
-      if (!enteringGame || gameChanged || hostChanged) lastSeenEventId.current = maxEventId;
+      if (!enteringGame || gameChanged || hostChanged) {
+        if (hostChanged && !gameChanged && state.phase !== 'night') {
+          const latestHostEvent = [...state.publicEvents].reverse().find(event => event.type === 'HOST_CHANGED');
+          lastSeenEventId.current = latestHostEvent ? latestHostEvent.id - 1 : maxEventId;
+        } else {
+          lastSeenEventId.current = maxEventId;
+        }
+      }
     }
     previousPhase.current = state.phase;
     previousGameId.current = state.gameId;
@@ -232,7 +243,9 @@ function NarrationControl({ state, status }: { state: Snapshot; status: string }
       while (queue.current.length && run === generation.current && enabledRef.current && connectedRef.current) {
         const event = queue.current.shift()!;
         currentEvent.current = event;
-        await speakPublicEvent(event);
+        const latestState = stateRef.current;
+        const ctx = buildNarrationContext(latestState, event);
+        await speakPublicEvent(event, ctx, latestState.settings.narrationPack ?? 'classic');
         if (currentEvent.current?.id === event.id) currentEvent.current = null;
         if (run !== generation.current) return;
       }
@@ -355,6 +368,7 @@ function SettingsEditor({ state, send, disabled }: { state: Snapshot; send: (com
     state.settings.nightActionSeconds,
     state.settings.discussionMinutes,
     state.settings.restrictConsecutiveTargets,
+    state.settings.narrationPack,
   ]);
   const maximumMafia = state.players.length - 3 - Number(settings.includeWitch) - Number(settings.includeSuicideBomber);
   const valid = Number.isInteger(settings.mafiaCount) && settings.mafiaCount >= 1 && settings.mafiaCount <= maximumMafia
@@ -395,6 +409,19 @@ function SettingsEditor({ state, send, disabled }: { state: Snapshot; send: (com
       <label className="flex items-start gap-3 text-sm">
         <input className="mt-1" type="checkbox" checked={settings.restrictConsecutiveTargets} disabled={!state.isHost || disabled} onChange={event => update({ restrictConsecutiveTargets: event.target.checked })} />
         <span><strong>Prevent consecutive-night targeting</strong><span className="block text-xs text-moss-muted">A night-action role or Mafia team cannot select the same target on consecutive nights.</span></span>
+      </label>
+      <label className="block text-sm font-bold">God personality
+        <select
+          className={field + ' mt-2'}
+          value={settings.narrationPack ?? 'classic'}
+          disabled={!state.isHost || disabled}
+          onChange={event => update({ narrationPack: event.target.value as NarrationPackId })}
+        >
+          {NARRATION_PACK_LIST.map(pack => (
+            <option key={pack.id} value={pack.id}>{pack.label}</option>
+          ))}
+        </select>
+        <span className="mt-1 block text-xs font-normal text-moss-muted">Sets the voice tone and witty narration style for game announcements. Packs marked (18+) include explicit language.</span>
       </label>
       {state.isHost && <div className="space-y-2 border-t border-line pt-4">
         <button className={primary + ' w-full'} disabled={disabled || !valid || !changed} onClick={() => send({ type: 'CONFIGURE', settings })}>Save settings</button>
@@ -447,9 +474,10 @@ function NightPanel({ state, send, disabled }: { state: Snapshot; send: (command
   const targetTime = night.status === 'active' ? night.deadline : night.transitionAt;
   const seconds = targetTime === null || targetTime === undefined ? 0 : Math.max(0, Math.ceil((targetTime - (clientNow + serverOffset)) / 1000));
   const timerLabel = night.status === 'active' ? 'Time remaining'
-    : night.status === 'opening' ? 'Eyes-closed buffer'
-      : night.status === 'announcing' ? 'Wake-up announcement'
-        : night.status === 'confirming' ? 'Sleep announcement' : 'Inactive-role delay';
+    : night.status === 'starting' ? 'Game starting'
+      : night.status === 'opening' ? 'Eyes-closed buffer'
+        : night.status === 'announcing' ? 'Wake-up announcement'
+          : night.status === 'confirming' ? 'Sleep announcement' : 'Inactive-role delay';
   const currentRole = roleForStep[night.step];
   const isActor = state.isAlive && state.myRole === currentRole;
   const previousTarget = state.settings.restrictConsecutiveTargets ? night.previousTargetId : undefined;
@@ -458,13 +486,14 @@ function NightPanel({ state, send, disabled }: { state: Snapshot; send: (command
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-wide text-moss-muted">Night {night.number}</p>
-          <h2 className="mt-1 text-2xl font-extrabold">{night.status === 'opening' ? 'Night begins' : (roleLabels[night.step] ?? night.step) + ' phase'}</h2>
+          <h2 className="mt-1 text-2xl font-extrabold">{night.status === 'starting' ? 'Game starting' : night.status === 'opening' ? 'Night begins' : (roleLabels[night.step] ?? night.step) + ' phase'}</h2>
         </div>
         <div className="rounded-xl bg-paper px-4 py-2 text-center">
           <p className="text-2xl font-extrabold tabular-nums">{seconds}s</p>
           <p className="text-[11px] font-semibold text-moss-muted">{timerLabel}</p>
         </div>
       </div>
+      {night.status === 'starting' && <p className="rounded-xl bg-paper p-3 text-sm">The game is starting. Get ready to close your eyes.</p>}
       {night.status === 'opening' && <p className="rounded-xl bg-paper p-3 text-sm">Everyone, close your eyes. The first role will be called shortly.</p>}
       {night.status === 'announcing' && <p className="rounded-xl bg-paper p-3 text-sm">The role's wake-up instruction is being announced. The action timer starts when this 3-second window ends.</p>}
       {night.status === 'confirming' && <p className="rounded-xl bg-paper p-3 text-sm font-semibold">The role has been told to go to sleep. Moving to the next role.</p>}

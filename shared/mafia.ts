@@ -3,11 +3,25 @@ export const MAX_PLAYERS = 30;
 export const ROOM_CODE = /^[A-HJ-NP-Z2-9]{6}$/;
 export const ROOM_TTL = 12 * 60 * 60 * 1000;
 export const HOST_RECONNECT_GRACE_MS = 30_000;
+export const GAME_START_BUFFER_MS = 4_500;
 export const NIGHT_START_BUFFER_MS = 3_000;
 export const ROLE_ANNOUNCEMENT_WINDOW_MS = 3_000;
 export const ACTION_CONFIRMATION_MS = 3_000;
 export const INACTIVE_ROLE_DELAY_MIN_MS = 5_000;
 export const INACTIVE_ROLE_DELAY_MAX_MS = 15_000;
+
+export const NARRATION_PACK_IDS = [
+  'classic',
+  'savage',
+  'god',
+  'dark_knight',
+  'noir',
+  'desi',
+  'merc',
+  'diabolical',
+] as const;
+
+export type NarrationPackId = (typeof NARRATION_PACK_IDS)[number];
 
 export const DEFAULT_SETTINGS: GameSettings = {
   mafiaCount: 1,
@@ -16,6 +30,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   nightActionSeconds: 30,
   discussionMinutes: 2,
   restrictConsecutiveTargets: false,
+  narrationPack: 'classic',
 };
 
 export type CharacterRole =
@@ -31,7 +46,7 @@ export type WinContribution = 'MAFIA' | 'NON_MAFIA';
 export type AbilityStatus = 'AVAILABLE' | 'USED' | 'NULLIFIED' | 'UNUSED' | 'INACTIVE';
 export type GamePhase = 'lobby' | 'night' | 'discussion' | 'game_over';
 export type NightStep = 'WITCH' | 'MAFIA' | 'DETECTIVE' | 'DOCTOR';
-export type StageStatus = 'opening' | 'announcing' | 'active' | 'confirming' | 'inactive';
+export type StageStatus = 'starting' | 'opening' | 'announcing' | 'active' | 'confirming' | 'inactive';
 export type Winner = 'TOWN' | 'MAFIA';
 
 export interface GameSettings {
@@ -41,6 +56,7 @@ export interface GameSettings {
   nightActionSeconds: number;
   discussionMinutes: number;
   restrictConsecutiveTargets: boolean;
+  narrationPack: NarrationPackId;
 }
 
 export interface Player {
