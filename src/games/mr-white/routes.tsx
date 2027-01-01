@@ -1,4 +1,5 @@
-import { Navigate, useOutletContext } from 'react-router';
+import { Navigate, useOutletContext, useSearchParams } from 'react-router';
+import { MrWhiteRoomEntry } from './OnlineRoom';
 import { GameScreen } from './GameScreen';
 import type { MrWhiteContext } from './MrWhiteLayout';
 import { MR_WHITE } from './paths';
@@ -6,7 +7,22 @@ import { SetupScreen } from './SetupScreen';
 
 export function MrWhiteSetupRoute() {
   const { profile, onStart } = useOutletContext<MrWhiteContext>();
-  return <SetupScreen profile={profile} onStart={onStart} />;
+  const [params, setParams] = useSearchParams();
+  const online = params.get('mode') === 'online';
+  return <>
+    <section className="mx-auto mb-6 max-w-2xl">
+      <fieldset>
+        <legend className="mb-3 text-sm font-bold text-moss">Choose how to play</legend>
+        <div className="grid grid-cols-2 gap-3">
+          {[{value:false,title:'Pass the phone',description:'One phone · no room needed'},{value:true,title:'Online room',description:'Everyone uses their own phone'}].map(mode=><label key={String(mode.value)} className={`relative cursor-pointer rounded-2xl border p-4 focus-within:ring-2 focus-within:ring-coral ${online===mode.value?'border-moss bg-[#e3eedb]':'border-line bg-white'}`}>
+            <input className="absolute inset-0 cursor-pointer opacity-0" type="radio" name="play-mode" checked={online===mode.value} onChange={()=>setParams(mode.value?{mode:'online'}:{},{replace:true})}/>
+            <span className="block font-extrabold">{mode.title}</span><span className="mt-1 block text-xs text-moss-muted">{mode.description}</span>
+          </label>)}
+        </div>
+      </fieldset>
+    </section>
+    {online?<><h1 className="mx-auto mb-4 max-w-xl text-4xl font-extrabold tracking-tight">Mr. White</h1><MrWhiteRoomEntry/></>:<SetupScreen profile={profile} onStart={onStart}/>}
+  </>;
 }
 
 export function MrWhitePlayRoute() {
