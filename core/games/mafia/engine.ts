@@ -14,7 +14,6 @@ import type {
   CharacterRole,
   Command,
   GameSettings,
-  NightState,
   NightStep,
   Player,
   PublicEvent,
