@@ -437,6 +437,10 @@ Use a separate scripts file and controller:
 
 The first implementation is present in these files:
 
+- `src/data/gameGuides.ts`: player-facing How to Play content for Mr. White, Fishbowl, Who Am I? and Mafia. Keep the guides aligned with the corresponding `docs/games/*.md` rule documents and game behavior.
+- `src/pages/HowToPlayPage.tsx`: shared responsive guide page, including section navigation and the Play action.
+- `src/pages/HomePage.tsx`: game cards link to their corresponding How to Play guide.
+- `src/router.tsx`: `/how-to-play/:gameId` guide route.
 - `shared/mafia.ts`
 - `worker/mafia-engine.ts`
 - `worker/mafia-room.ts`
