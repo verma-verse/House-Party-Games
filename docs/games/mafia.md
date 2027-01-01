@@ -141,8 +141,8 @@ After detonation:
 
 - The game immediately checks whether Town or Mafia has won.
 - If the game continues, discussion resumes with the remaining living players and the existing discussion warning timer.
-- Votes already submitted by the Suicide Bomber and their target are removed.
-- Votes from all other living players are retained.
+- Votes submitted by the Suicide Bomber and their target are removed.
+- Votes from all other living players are retained, even when a retained ballot points at the Bomber or the Bomber's target. A ballot for an already eliminated player cannot eliminate that player a second time.
 - The host can later proceed to resolve voting as usual.
 
 The ability can be used only once. Suicide Bomber must select another living player. For parity, Suicide Bomber is counted among living non-Mafia players (the Villager side of the calculation).
@@ -153,9 +153,11 @@ Players join a room from their own devices. The room creator is the host, but re
 
 Before the game starts, the host configures the game. The group discusses the role distribution, timer values and optional consecutive-night target restriction offline; the host enters the group's agreed choices in the application. The application does not run a separate timer-approval vote.
 
-Players mark themselves ready in the lobby. The game can start when every connected player is ready and there are 5–30 players in the room. A disconnected player remains an absentee and does not have to be ready for the connected group to start. The host may remove an absent player during setup.
+Players mark themselves ready in the lobby. The game can start when every connected player is ready and there are 5–30 players in the room. A disconnected player remains an absentee and does not have to be ready for the connected group to start.
 
-Any change to game settings clears everyone's ready status, so all connected players must mark ready again. Once started, the role distribution and timer settings are locked for that game.
+Any change to game settings clears everyone's ready status, so all connected players must mark ready again.
+
+The initial interface also gives the host a way to remove an absent player during setup. Whether this should remain a host option is still a product decision. Once started, the role distribution and timer settings are locked for that game.
 
 The host enters these timer settings at game setup:
 
