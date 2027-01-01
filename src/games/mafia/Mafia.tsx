@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import type { Command, GameSettings, Snapshot } from '../../../shared/mafia.ts';
+import type { Command, GameSettings, PublicEvent, Snapshot } from '../../../shared/mafia.ts';
 import { MAX_PLAYERS, MIN_PLAYERS, ROOM_CODE } from '../../../shared/mafia.ts';
 import { PageShell } from '../../components/PageShell';
 import { enterRoom, savedName, savedToken, useRoom } from './client';
@@ -140,7 +140,7 @@ function ConnectedRoom({ code, token }: { code: string; token: string }) {
       </div>
     </header>
 
-    <NarrationControl state={state} status={status} />
+    <NarrationControl state={state} status={status} send={send} />
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">{error}</p>}
 
     {state.phase === 'lobby' && <Lobby state={state} send={send} disabled={pending || status !== 'connected'} />}
@@ -149,50 +149,118 @@ function ConnectedRoom({ code, token }: { code: string; token: string }) {
   </div>;
 }
 
-function NarrationControl({ state, status }: { state: Snapshot; status: string }) {
+function NarrationControl({ state, status, send }: {
+  state: Snapshot;
+  status: string;
+  send: (command: Command) => void;
+}) {
   const [enabled, setEnabled] = useState(false);
   const lastEventId = useRef(0);
+  const queue = useRef<PublicEvent[]>([]);
+  const processing = useRef(false);
+  const generation = useRef(0);
+  const currentEventId = useRef<number | null>(null);
+  const enabledRef = useRef(enabled);
+  const speakerReady = state.isHost && status === 'connected';
+  const speakerRef = useRef(speakerReady);
+  const sendRef = useRef(send);
   const maxEventId = state.publicEvents.reduce((max, event) => Math.max(max, event.id), 0);
+
+  enabledRef.current = enabled;
+  speakerRef.current = speakerReady;
+  sendRef.current = send;
 
   useEffect(() => {
     lastEventId.current = 0;
+    queue.current = [];
+    generation.current += 1;
+    stopNarration();
   }, [state.gameId]);
 
-  useEffect(() => () => stopNarration(), []);
+  useEffect(() => () => {
+    generation.current += 1;
+    queue.current = [];
+    stopNarration();
+  }, []);
 
   useEffect(() => {
-    if (!state.isHost || status !== 'connected') {
-      setEnabled(false);
-      stopNarration();
+    if (speakerReady) return;
+    enabledRef.current = false;
+    setEnabled(false);
+    generation.current += 1;
+    queue.current = [];
+    currentEventId.current = null;
+    stopNarration();
+  }, [speakerReady]);
+
+  async function drainQueue() {
+    if (processing.current) return;
+    processing.current = true;
+    const run = generation.current;
+    try {
+      while (queue.current.length > 0 && run === generation.current && enabledRef.current && speakerRef.current) {
+        const event = queue.current.shift()!;
+        currentEventId.current = event.id;
+        const completed = await speakPublicEvent(event);
+        if (currentEventId.current === event.id) currentEventId.current = null;
+        if (run !== generation.current) return;
+        lastEventId.current = Math.max(lastEventId.current, event.id);
+        if (event.type === 'ROLE_WAKE' && completed) {
+          sendRef.current({ type: 'NARRATION_COMPLETE', eventId: event.id });
+        }
+      }
+    } finally {
+      processing.current = false;
+      // A quick disable/re-enable can enqueue a new wake-up while the cancelled
+      // utterance is still settling. Resume with the latest playback generation.
+      if (queue.current.length > 0 && enabledRef.current && speakerRef.current) void drainQueue();
     }
-  }, [state.isHost, status]);
+  }
 
   useEffect(() => {
-    if (!enabled || !state.isHost || status !== 'connected') return;
+    if (!enabled || !speakerReady) return;
     for (const event of state.publicEvents) {
-      if (event.id > lastEventId.current) {
-        speakPublicEvent(event);
-        lastEventId.current = event.id;
+      if (
+        event.id > lastEventId.current
+        && event.id !== currentEventId.current
+        && !queue.current.some(queued => queued.id === event.id)
+      ) {
+        queue.current.push(event);
       }
     }
-  }, [enabled, state.isHost, state.publicEvents]);
+    void drainQueue();
+  }, [enabled, speakerReady, state.publicEvents]);
 
   function toggle() {
     if (enabled) {
-      stopNarration();
+      enabledRef.current = false;
       setEnabled(false);
-    } else {
-      // Do not replay history when a host enables speech or takes over from another host.
-      lastEventId.current = maxEventId;
-      setEnabled(true);
+      generation.current += 1;
+      queue.current = [];
+      stopNarration();
+      return;
     }
+
+    // Do not replay old public history. The one exception is the current wake-up
+    // prompt: the server is waiting for this exact event before starting its clock.
+    lastEventId.current = maxEventId;
+    queue.current = [];
+    if (state.phase === 'night' && state.night?.status === 'announcing') {
+      const pendingWake = state.publicEvents.find(event => event.id === state.night?.wakeEventId);
+      if (pendingWake) queue.current.push(pendingWake);
+    }
+    generation.current += 1;
+    enabledRef.current = true;
+    setEnabled(true);
   }
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-paper px-4 py-3">
       <div>
         <p className="font-bold">{state.isHost ? 'Public narration' : 'Narration is controlled by the host'}</p>
-        <p className="text-xs text-moss-muted">{state.isHost ? 'Only this device speaks the public game prompts.' : 'This device stays silent to prevent audio echo.'}</p>
+        <p className="text-xs text-moss-muted">{state.isHost
+          ? 'Only this device speaks. Each role timer starts after its wake-up prompt finishes.'
+          : 'This device stays silent to prevent audio echo.'}</p>
       </div>
       {state.isHost && <button className={enabled ? secondary : primary} onClick={toggle}>
         {enabled ? 'Disable narration' : 'Enable voice narration'}
@@ -360,6 +428,10 @@ function NightPanel({ state, send, disabled }: { state: Snapshot; send: (command
   const night = state.night!;
   const targetTime = night.status === 'active' ? night.deadline : night.transitionAt;
   const seconds = targetTime === null || targetTime === undefined ? 0 : Math.max(0, Math.ceil((targetTime - (clientNow + serverOffset)) / 1000));
+  const timerText = night.status === 'announcing' ? '—' : seconds + 's';
+  const timerLabel = night.status === 'active' ? 'Time remaining'
+    : night.status === 'announcing' ? 'Waiting for narration'
+      : night.status === 'confirming' ? 'Confirmation' : 'Transition';
   const currentRole = roleForStep[night.step];
   const isActor = state.isAlive && state.myRole === currentRole;
   const previousTarget = state.settings.restrictConsecutiveTargets ? night.previousTargetId : undefined;
@@ -372,11 +444,19 @@ function NightPanel({ state, send, disabled }: { state: Snapshot; send: (command
           <h2 className="mt-1 text-2xl font-extrabold">{roleLabels[night.step] ?? night.step} phase</h2>
         </div>
         <div className="rounded-xl bg-paper px-4 py-2 text-center">
-          <p className="text-2xl font-extrabold tabular-nums">{seconds}s</p>
-          <p className="text-[11px] font-semibold text-moss-muted">{night.status === 'active' ? 'Time remaining' : 'Transition'}</p>
+          <p className="text-2xl font-extrabold tabular-nums">{timerText}</p>
+          <p className="text-[11px] font-semibold text-moss-muted">{timerLabel}</p>
         </div>
       </div>
 
+      {night.status === 'announcing' && <div className="space-y-3 rounded-xl bg-paper p-3">
+        <p className="text-sm">The role's wake-up prompt is being narrated. The full action window starts only after the prompt finishes.</p>
+        {state.isHost && <button
+          className={secondary + ' w-full'}
+          disabled={disabled}
+          onClick={() => send({ type: 'NARRATION_COMPLETE', eventId: night.wakeEventId })}
+        >Continue without narration</button>}
+      </div>}
       {night.status === 'confirming' && <p className="rounded-xl bg-paper p-3 text-sm font-semibold">Action received. Please wait for the next role.</p>}
       {night.status === 'inactive' && <p className="rounded-xl bg-paper p-3 text-sm">The game is moving through this role's turn.</p>}
 
