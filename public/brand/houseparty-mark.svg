@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>houseparty. — Everyone's In</title>
+  <path fill="#F76CA3" d="M5.4 22.4 25 5.8A4.4 4.4 0 0 1 32 9.3V26a6 6 0 0 1-6 6H10a6 6 0 0 1-4.6-9.6Z"/>
+  <rect x="36" y="5.5" width="24" height="24" rx="5.2" fill="#AD9AF3" transform="rotate(17 48 17.5)"/>
+  <rect x="4" y="36" width="27" height="26" rx="6" fill="#77DCC9"/>
+  <rect x="35" y="36" width="27" height="26" rx="6" fill="#FFCA48"/>
+</svg>

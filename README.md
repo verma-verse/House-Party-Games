@@ -1,4 +1,4 @@
-# House Party Games 🎉
+# <img src="public/brand/houseparty-mark.svg" width="36" alt="" /> houseparty. — House Party Games
 
 **Play now: [bit.ly/elegance-party](https://bit.ly/elegance-party)**
 
@@ -23,6 +23,12 @@ A collection of fun, easy-to-play party games for friends, family, and get-toget
 Use the sun/moon icon in the top-right corner of any page to switch themes, including during an active game. Your preference is saved locally in your browser and applies to the homepage, rules, setup, lobbies, gameplay and results across all four games.
 
 Theme colors are defined as semantic Tailwind CSS v4 tokens in `src/index.css`, with shared colors and per-game accents.
+
+## Branding
+
+Our four-tile **Everyone's In** logo unites the pink, lavender, mint and gold game colors. The mark stays the same in both themes so it is instantly recognizable.
+
+The scalable logo and editable brand artwork live in [`public/brand/`](public/brand/). The site also includes multi-size browser favicons, Apple touch and Android home-screen icons, and a branded social-sharing preview.
 
 ## Feedback
 
