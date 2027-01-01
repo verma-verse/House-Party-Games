@@ -26,6 +26,11 @@ export function requireRule(condition: unknown, message: string): asserts condit
   if (!condition) throw new Error(message);
 }
 
+function secureRandom(): number {
+  const value = crypto.getRandomValues(new Uint32Array(1))[0];
+  return value / 0x1_0000_0000;
+}
+
 function playerName(value: unknown): string {
   requireRule(typeof value === 'string' && value.trim().length > 0 && value.trim().length <= 32, 'Enter a name of 1–32 characters.');
   return value.trim();
@@ -343,7 +348,7 @@ export function applyCommand(
   command: Command,
   now: number,
   online: Set<string>,
-  random: () => number = Math.random,
+  random: () => number = secureRandom,
 ): void {
   const player = room.players.find(candidate => candidate.id === playerId);
   requireRule(player, 'You are no longer in this room.');
@@ -486,7 +491,7 @@ export function advanceClock(
   room: Room,
   now: number,
   online: Set<string>,
-  random: () => number = Math.random,
+  random: () => number = secureRandom,
 ): boolean {
   let changed = false;
 
