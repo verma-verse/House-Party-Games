@@ -14,6 +14,7 @@ export interface MrWhiteContext {
   profile: Profile;
   game: GameSession | null;
   wordVisible: boolean;
+  exitToHome: boolean;
   onStart: (setup: GameSetup) => void;
   onReveal: () => void;
   onPass: () => void;
@@ -32,6 +33,7 @@ export function MrWhiteLayout() {
   const [historyStorage] = useState(() => getStorage('session'));
   const [profile, setProfile] = useState(() => loadProfile(local));
   const [game, setGame] = useState(() => loadGame(local));
+  const [exitToHome, setExitToHome] = useState(false);
   const gameRef = useRef(game);
   const [history, setHistory] = useState(() => loadWordHistory(historyStorage));
   // Deliberately ephemeral: a reload cannot expose a previously revealed word.
@@ -71,6 +73,7 @@ export function MrWhiteLayout() {
     setStorageOkay(namesSaved && gameSaved);
     gameRef.current = next;
     setGame(next);
+    setExitToHome(false);
     setVisiblePlayerId(null);
     void navigate(MR_WHITE.play, { replace });
   }
@@ -135,8 +138,8 @@ export function MrWhiteLayout() {
       confirmLabel: 'End game',
       onConfirm: () => {
         setVisiblePlayerId(null);
+        setExitToHome(returnHome);
         updateGame(endGame(current));
-        if (returnHome) void navigate('/', { replace: true });
       },
     });
   }
@@ -177,7 +180,7 @@ export function MrWhiteLayout() {
 
   const playing = isMrWhitePlay(location.pathname) && Boolean(game && game.phase !== 'finished');
   const context: MrWhiteContext = {
-    profile, game,
+    profile, game, exitToHome,
     wordVisible: Boolean(game && game.phase === 'revealed' && game.players[game.revealIndex].id === visiblePlayerId),
     onStart: requestStart,
     onReveal: reveal,

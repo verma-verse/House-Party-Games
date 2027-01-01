@@ -10,9 +10,9 @@ export function MrWhiteSetupRoute() {
 }
 
 export function MrWhitePlayRoute() {
-  const { game, ...actions } = useOutletContext<MrWhiteContext>();
+  const { game, exitToHome, ...actions } = useOutletContext<MrWhiteContext>();
   if (!game) return <Navigate to={MR_WHITE.setup} replace />;
-  if (game.phase === 'finished') return <Navigate to={MR_WHITE.results} replace />;
+  if (game.phase === 'finished') return <Navigate to={exitToHome ? '/' : MR_WHITE.results} replace />;
   return <GameScreen game={game} {...actions} />;
 }
 
