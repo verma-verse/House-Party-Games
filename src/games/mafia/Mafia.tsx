@@ -140,7 +140,7 @@ function ConnectedRoom({ code, token }: { code: string; token: string }) {
       </div>
     </header>
 
-    <NarrationControl state={state} />
+    <NarrationControl state={state} status={status} />
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">{error}</p>}
 
     {state.phase === 'lobby' && <Lobby state={state} send={send} disabled={pending || status !== 'connected'} />}
@@ -149,7 +149,7 @@ function ConnectedRoom({ code, token }: { code: string; token: string }) {
   </div>;
 }
 
-function NarrationControl({ state }: { state: Snapshot }) {
+function NarrationControl({ state, status }: { state: Snapshot; status: string }) {
   const [enabled, setEnabled] = useState(false);
   const lastEventId = useRef(0);
   const maxEventId = state.publicEvents.reduce((max, event) => Math.max(max, event.id), 0);
@@ -158,15 +158,17 @@ function NarrationControl({ state }: { state: Snapshot }) {
     lastEventId.current = 0;
   }, [state.gameId]);
 
+  useEffect(() => () => stopNarration(), []);
+
   useEffect(() => {
-    if (!state.isHost) {
+    if (!state.isHost || status !== 'connected') {
       setEnabled(false);
       stopNarration();
     }
-  }, [state.isHost]);
+  }, [state.isHost, status]);
 
   useEffect(() => {
-    if (!enabled || !state.isHost) return;
+    if (!enabled || !state.isHost || status !== 'connected') return;
     for (const event of state.publicEvents) {
       if (event.id > lastEventId.current) {
         speakPublicEvent(event);
