@@ -88,6 +88,26 @@ test('start assigns exactly the configured roles and leaves at least one Village
   assert.equal(room.phase, 'night');
 });
 
+test('Witch and Bomber remain Independent while counting as non-Mafia for parity', () => {
+  const settings = { ...DEFAULT_SETTINGS, mafiaCount: 1, includeWitch: true, includeSuicideBomber: true };
+  const first = makeRoom(7, settings);
+  setRoles(first.room, ['MAFIA', 'DOCTOR', 'DETECTIVE', 'WITCH', 'SUICIDE_BOMBER', 'VILLAGER', 'VILLAGER']);
+  first.room.players.forEach((player, index) => { player.alive = index === 0 || index === 3 || index === 4; });
+  first.room.phase = 'discussion';
+  first.room.discussion = { startedAt: 50, warningDeadline: 100_000, warningSent: false, votes: {}, bomberUsed: false };
+  applyCommand(first.room, first.room.hostId, { type: 'PROCEED' }, 100, first.online, fixedRandom);
+  assert.equal(first.room.phase, 'night', 'one Mafia versus a living Witch and Bomber is not parity');
+
+  const second = makeRoom(7, settings);
+  setRoles(second.room, ['MAFIA', 'DOCTOR', 'DETECTIVE', 'WITCH', 'SUICIDE_BOMBER', 'VILLAGER', 'VILLAGER']);
+  second.room.players.forEach((player, index) => { player.alive = index === 0 || index === 3; });
+  second.room.phase = 'discussion';
+  second.room.discussion = { startedAt: 50, warningDeadline: 100_000, warningSent: false, votes: {}, bomberUsed: false };
+  applyCommand(second.room, second.room.hostId, { type: 'PROCEED' }, 100, second.online, fixedRandom);
+  assert.equal(second.room.phase, 'game_over', 'one Mafia reaches parity with one living Independent character');
+  assert.equal(second.room.winner, 'MAFIA');
+});
+
 test('changing any setting clears every player ready state', () => {
   const { room, online } = makeRoom(5);
   assert.ok(room.players.every(player => player.ready));
