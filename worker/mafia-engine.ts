@@ -11,7 +11,6 @@ import {
 import type {
   CharacterRole,
   Command,
-  DiscussionState,
   GameSettings,
   NightState,
   NightStep,
@@ -331,13 +330,15 @@ function resolveDiscussion(room: Room, now: number, random: () => number): void 
   validVotes.forEach(([, targetId]) => counts.set(targetId, (counts.get(targetId) ?? 0) + 1));
   const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
   const threshold = Math.floor(living.length / 2) + 1;
+  let eliminated: Player | undefined;
   if (ranked.length > 0 && ranked[0][1] >= threshold) {
-    const target = room.players.find(player => player.id === ranked[0][0] && player.alive);
-    if (target) {
-      target.alive = false;
-      emit(room, { type: 'PLAYER_ELIMINATED', playerId: target.id, playerName: target.name, cause: 'VOTE' }, now);
+    eliminated = room.players.find(player => player.id === ranked[0][0] && player.alive);
+    if (eliminated) {
+      eliminated.alive = false;
+      emit(room, { type: 'PLAYER_ELIMINATED', playerId: eliminated.id, playerName: eliminated.name, cause: 'VOTE' }, now);
     }
   }
+  if (!eliminated) emit(room, { type: 'NO_ELIMINATION' }, now);
   if (checkWinner(room, now)) return;
   beginNight(room, now, random);
 }
